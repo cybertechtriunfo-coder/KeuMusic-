@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -77,6 +78,8 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
     var avatarY by rememberSaveable { mutableFloatStateOf(Float.NaN) }
     var avatarScale by rememberSaveable { mutableFloatStateOf(1f) }
     var videoPlaybackActive by remember { mutableStateOf(false) }
+    var voiceListening by rememberSaveable { mutableStateOf(false) }
+    var voiceToggleAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     LaunchedEffect(Unit) {
         val preferences = context.getSharedPreferences("keumusic_ai_runtime", android.content.Context.MODE_PRIVATE)
@@ -133,6 +136,10 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                 onToggleShuffle = playerViewModel::toggleShuffle,
                 onToggleRepeat = playerViewModel::toggleRepeat,
                 startWithWelcome = showIntro,
+                onVoiceControlAvailable = { listening, action ->
+                    voiceListening = listening
+                    voiceToggleAction = action
+                },
             )
         }
 
@@ -165,7 +172,16 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                             .clip(RoundedCornerShape(24.dp))
                             .background(Brush.linearGradient(listOf(AiPanel, Color(0xF20D2038), Color(0xF20A1228))))
                             .border(1.dp, AiCyan.copy(alpha = 0.58f), RoundedCornerShape(24.dp))
-                            .padding(12.dp),
+                            .padding(12.dp)
+                            .pointerInput(maxWidth, maxHeight) {
+                                detectDragGestures { change, dragAmount ->
+                                    change.consume()
+                                    avatarX = ((if (avatarX.isNaN()) startX else avatarX) + dragAmount.x)
+                                        .coerceIn(0f, (maxWidthPx - with(density) { 260.dp.toPx() }).coerceAtLeast(0f))
+                                    avatarY = ((if (avatarY.isNaN()) startY else avatarY) + dragAmount.y)
+                                        .coerceIn(with(density) { 318.dp.toPx() }, maxHeightPx)
+                                }
+                            },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -177,6 +193,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                             )
+                            MiniControl(if (voiceListening) "Ⅱ" else "MIC") { voiceToggleAction?.invoke() }
                             MiniControl("−") { avatarScale = (avatarScale - 0.1f).coerceIn(0.7f, 1.5f) }
                             MiniControl("+") { avatarScale = (avatarScale + 0.1f).coerceIn(0.7f, 1.5f) }
                             MiniControl("⌄") { expanded = false }
@@ -184,7 +201,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                         }
                         HologramFace(size = 132.dp, pulse = pulse, mouthMotion = mouthMotion, emotion = emotion)
                         Text(
-                            text = voiceStatus,
+                            text = if (voiceListening) "MICROFONE ATIVO • $voiceStatus" else voiceStatus,
                             color = AiCyan.copy(alpha = 0.95f),
                             style = MaterialTheme.typography.labelSmall,
                             maxLines = 2,
@@ -332,15 +349,6 @@ private fun EmotionGlyph(modifier: Modifier = Modifier, emotion: KeuEmotion, pul
 
 @Composable
 private fun HologramFace(size: Dp, pulse: Float, mouthMotion: Float, emotion: KeuEmotion) {
-    var blink by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay((2_200L..4_800L).random())
-            blink = true
-            delay(115)
-            blink = false
-        }
-    }
     Box(
         modifier = Modifier
             .size(size)
@@ -349,57 +357,11 @@ private fun HologramFace(size: Dp, pulse: Float, mouthMotion: Float, emotion: Ke
             .border(1.4.dp, AiCyan.copy(alpha = pulse), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.fillMaxSize().padding(size * 0.035f)) {
-            val w = this.size.width
-            val h = this.size.height
-            val cx = w / 2f
-            val glow = AiCyan.copy(alpha = 0.55f * pulse)
-            val torso = Path().apply {
-                moveTo(w * 0.13f, h * 0.94f)
-                lineTo(w * 0.20f, h * 0.77f)
-                lineTo(w * 0.37f, h * 0.68f)
-                lineTo(w * 0.63f, h * 0.68f)
-                lineTo(w * 0.80f, h * 0.77f)
-                lineTo(w * 0.87f, h * 0.94f)
-                close()
-            }
-            drawPath(torso, Color(0xFF163A58).copy(alpha = 0.92f))
-            drawPath(torso, glow, style = Stroke(width = 2.dp.toPx()))
-            drawLine(AiBlue.copy(alpha = 0.8f), Offset(w * 0.30f, h * 0.84f), Offset(w * 0.70f, h * 0.84f), 1.5.dp.toPx())
-            drawRoundRect(Color(0xFF397A9B), Offset(w * 0.40f, h * 0.62f), androidx.compose.ui.geometry.Size(w * 0.20f, h * 0.17f), androidx.compose.ui.geometry.CornerRadius(w * 0.04f))
-            val helmet = Path().apply {
-                moveTo(cx, h * 0.08f)
-                lineTo(w * 0.76f, h * 0.20f)
-                lineTo(w * 0.81f, h * 0.49f)
-                lineTo(w * 0.68f, h * 0.68f)
-                lineTo(w * 0.32f, h * 0.68f)
-                lineTo(w * 0.19f, h * 0.49f)
-                lineTo(w * 0.24f, h * 0.20f)
-                close()
-            }
-            drawPath(helmet, Brush.linearGradient(listOf(Color(0xFFB8F4FF), Color(0xFF3C789D), Color(0xFF17314F))))
-            drawPath(helmet, AiCyan.copy(alpha = pulse), style = Stroke(width = 2.2.dp.toPx()))
-            drawRoundRect(Color(0xFF10243B), Offset(w * 0.25f, h * 0.25f), androidx.compose.ui.geometry.Size(w * 0.50f, h * 0.19f), androidx.compose.ui.geometry.CornerRadius(w * 0.07f))
-            drawLine(glow, Offset(w * 0.29f, h * 0.30f), Offset(w * 0.71f, h * 0.30f), 1.dp.toPx())
-            drawRoundRect(AiBlue, Offset(w * 0.16f, h * 0.34f), androidx.compose.ui.geometry.Size(w * 0.10f, h * 0.20f), androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()))
-            drawRoundRect(AiBlue, Offset(w * 0.74f, h * 0.34f), androidx.compose.ui.geometry.Size(w * 0.10f, h * 0.20f), androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()))
-
-            val eyeY = h * 0.49f
-            val eyeHeight = if (blink) h * 0.008f else h * 0.035f
-            val eyeColor = if (emotion == KeuEmotion.THINKING) AiPurple else AiCyan
-            drawRoundRect(eyeColor.copy(alpha = 0.95f), Offset(w * 0.32f, eyeY), androidx.compose.ui.geometry.Size(w * 0.15f, eyeHeight), androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
-            drawRoundRect(eyeColor.copy(alpha = 0.95f), Offset(w * 0.53f, eyeY), androidx.compose.ui.geometry.Size(w * 0.15f, eyeHeight), androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
-
-            val mouthHeight = h * (0.025f + 0.055f * mouthMotion)
-            drawRoundRect(Color(0xFF071525), Offset(w * 0.39f, h * 0.57f), androidx.compose.ui.geometry.Size(w * 0.22f, mouthHeight), androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()))
-            drawRoundRect(glow, Offset(w * 0.42f, h * 0.59f), androidx.compose.ui.geometry.Size(w * 0.16f, maxOf(h * 0.012f, mouthHeight * 0.30f)), androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
-            drawLine(glow, Offset(cx, h * 0.02f), Offset(cx, h * 0.085f), 2.dp.toPx())
-            drawCircle(AiCyan.copy(alpha = pulse), w * 0.025f, Offset(cx, h * 0.02f))
-            repeat(3) { index ->
-                val y = h * (0.70f + index * 0.035f)
-                drawLine(AiCyan.copy(alpha = 0.28f * pulse), Offset(w * 0.34f, y), Offset(w * 0.66f, y), 1.dp.toPx())
-            }
-        }
+        AndroidView(
+            factory = { context -> KeuHologram3DView(context) },
+            update = { view -> view.updateState(emotion == KeuEmotion.SPEAKING, emotion.ordinal, pulse) },
+            modifier = Modifier.fillMaxSize(),
+        )
         Canvas(Modifier.fillMaxSize()) {
             drawCircle(AiCyan.copy(alpha = 0.16f * pulse), radius = minOf(this.size.width, this.size.height) * 0.47f, style = Stroke(width = 1.dp.toPx()))
         }
