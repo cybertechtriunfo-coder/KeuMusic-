@@ -110,7 +110,10 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
         val blinkPhase = seconds % 4.1f
         val blinking = blinkPhase in 3.82f..3.94f
         val eyeHeight = if (blinking) 0.008f else 0.042f
-        val mouthOpen = if (speaking) 0.025f + 0.075f * (0.5f + 0.5f * sin(seconds * 13f)) else 0.018f
+        // Speech-shaped movement: a slower, irregular syllabic envelope rather than a constant buzz.
+        // The envelope is enabled only by the real TTS speaking callbacks.
+        val syllableWave = (0.52f + 0.30f * sin(seconds * 6.4f) + 0.18f * sin(seconds * 10.1f + 0.7f)).coerceIn(0f, 1f)
+        val mouthOpen = if (speaking) 0.018f + 0.082f * syllableWave else 0.012f
 
         // Metallic shoulders and chest: a compact upper-body silhouette.
         drawSphere(0f, -0.57f, 0f, 0.25f, 0.34f, 0.23f, 0.07f, 0.35f, 0.52f, 1f)
@@ -141,10 +144,25 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
             1 -> floatArrayOf(0.22f, 0.96f, 1f)
             else -> floatArrayOf(0.24f, 0.88f, 1f)
         }
-        drawHeadSphere(-0.19f, 0.43f, 0.424f, 0.105f, eyeHeight, 0.035f, eyeColor[0], eyeColor[1], eyeColor[2], 1f, headTurn)
-        drawHeadSphere(0.19f, 0.43f, 0.424f, 0.105f, eyeHeight, 0.035f, eyeColor[0], eyeColor[1], eyeColor[2], 1f, headTurn)
+        // Natural eyes: cool ivory sclera, warm hazel irises, dark pupils and tiny catchlights.
+        // A subtle gaze drift makes it clear where Keu is looking instead of two solid blue lights.
+        val gazeX = sin(seconds * 0.43f) * 0.018f
+        val gazeY = sin(seconds * 0.31f + 0.8f) * 0.006f
+        val scleraHeight = if (blinking) 0.008f else 0.052f
+        drawHeadSphere(-0.19f, 0.43f, 0.424f, 0.112f, scleraHeight, 0.045f, 0.70f, 0.86f, 0.91f, 1f, headTurn)
+        drawHeadSphere(0.19f, 0.43f, 0.424f, 0.112f, scleraHeight, 0.045f, 0.70f, 0.86f, 0.91f, 1f, headTurn)
+        if (!blinking) {
+            // Irises retain a faint cyan holographic rim but read as human hazel eyes.
+            drawHeadSphere(-0.19f + gazeX, 0.43f + gazeY, 0.466f, 0.047f, 0.047f, 0.018f, 0.34f, 0.22f, 0.12f, 1f, headTurn)
+            drawHeadSphere(0.19f + gazeX, 0.43f + gazeY, 0.466f, 0.047f, 0.047f, 0.018f, 0.34f, 0.22f, 0.12f, 1f, headTurn)
+            drawHeadSphere(-0.19f + gazeX, 0.43f + gazeY, 0.481f, 0.022f, 0.030f, 0.010f, 0.018f, 0.025f, 0.035f, 1f, headTurn)
+            drawHeadSphere(0.19f + gazeX, 0.43f + gazeY, 0.481f, 0.022f, 0.030f, 0.010f, 0.018f, 0.025f, 0.035f, 1f, headTurn)
+            drawHeadSphere(-0.205f + gazeX, 0.448f + gazeY, 0.491f, 0.009f, 0.009f, 0.006f, 0.92f, 0.98f, 1f, 1f, headTurn)
+            drawHeadSphere(0.175f + gazeX, 0.448f + gazeY, 0.491f, 0.009f, 0.009f, 0.006f, 0.92f, 0.98f, 1f, 1f, headTurn)
+        }
         drawHeadSphere(0f, 0.28f, 0.455f, 0.055f, 0.115f, 0.065f, 0.20f, 0.64f, 0.78f, 1f, headTurn)
-        drawHeadSphere(0f, 0.105f, 0.438f, 0.12f, mouthOpen, 0.028f, 0.018f, 0.12f, 0.19f, 1f, headTurn)
+        drawHeadSphere(0f, 0.105f, 0.438f, 0.12f, mouthOpen, 0.028f, 0.035f, 0.012f, 0.022f, 1f, headTurn)
+        drawHeadSphere(0f, 0.168f, 0.444f, 0.12f, 0.018f, 0.022f, 0.28f, 0.12f, 0.15f, 1f, headTurn)
 
         // Small luminous temple details and a cyan collar complete the Jarvis-like look.
         drawHeadSphere(-0.48f, 0.30f, 0.13f, 0.045f, 0.12f, 0.06f, 0.18f, 0.88f, 1f, 0.9f, headTurn)
