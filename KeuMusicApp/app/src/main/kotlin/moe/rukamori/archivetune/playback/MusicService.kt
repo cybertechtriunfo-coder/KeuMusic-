@@ -310,6 +310,23 @@ class MusicService :
 
     internal var currentQueue: Queue = EmptyQueue
     var queueTitle: String? = null
+
+    private data class RadioReturnSnapshot(
+        val items: List<MediaItem>,
+        val index: Int,
+        val positionMs: Long,
+        val playWhenReady: Boolean,
+        val repeatMode: Int,
+        val shuffleEnabled: Boolean,
+        val queue: Queue,
+        val queueTitle: String?,
+        val metadata: MediaMetadata?,
+        val crossfadeEnabled: Boolean,
+        val automixEnabled: Boolean,
+        val suppressAutoPlayback: Boolean,
+    )
+
+    private var radioReturnSnapshot: RadioReturnSnapshot? = null
     @Volatile
     internal var isInitializingQueue = false
 
@@ -719,6 +736,78 @@ class MusicService :
         )
     }
 
+    /** True only while the shared MediaSession player is playing a KeuMusic radio queue. */
+    fun isRadioPlayback(): Boolean =
+        player.currentMediaItem?.mediaId?.startsWith("keumusic-radio:") == true
+
+    /**
+     * Starts a station queue through the service-owned shared player. The music timeline,
+     * queue object and position are retained separately so radio navigation never mutates
+     * the user's music queue.
+     */
+    fun startRadioPlayback(items: List<MediaItem>, startIndex: Int) {
+        if (items.isEmpty()) return
+        stopVideoPlayback(restoreMusic = true)
+        if (!isRadioPlayback()) {
+            val count = player.mediaItemCount
+            if (count > 0) {
+                radioReturnSnapshot = RadioReturnSnapshot(
+                    items = (0 until count).map(player::getMediaItemAt),
+                    index = player.currentMediaItemIndex.coerceAtLeast(0),
+                    positionMs = player.currentPosition.coerceAtLeast(0L),
+                    playWhenReady = player.playWhenReady,
+                    repeatMode = player.repeatMode,
+                    shuffleEnabled = player.shuffleModeEnabled,
+                    queue = queueManager.getCurrentQueue(),
+                    queueTitle = queueManager.getQueueTitle(),
+                    metadata = currentMediaMetadata.value,
+                    crossfadeEnabled = crossfadeEnabled,
+                    automixEnabled = automixEnabled,
+                    suppressAutoPlayback = suppressAutoPlayback,
+                )
+            }
+            queueManager.setExternalPlaybackQueue(EmptyQueue, "Rádio KeuMusic Top")
+        }
+        crossfadeEnabled = false
+        automixEnabled = false
+        suppressAutoPlayback = true
+        player.repeatMode = REPEAT_MODE_OFF
+        player.shuffleModeEnabled = false
+        player.setMediaItems(items, startIndex.coerceIn(items.indices), 0L)
+        player.prepare()
+        player.play()
+        currentMediaMetadata.value = null
+        refreshPlaybackNotification()
+    }
+
+    /** Restores the exact music timeline captured when radio took over the shared player. */
+    fun restoreMusicPlaybackFromRadio(): Boolean {
+        val snapshot = radioReturnSnapshot ?: return false
+        if (activeVideoPlayerInternal != null) stopVideoPlayback(restoreMusic = false)
+        radioReturnSnapshot = null
+        queueManager.setExternalPlaybackQueue(snapshot.queue, snapshot.queueTitle)
+        crossfadeEnabled = snapshot.crossfadeEnabled
+        automixEnabled = snapshot.automixEnabled
+        suppressAutoPlayback = snapshot.suppressAutoPlayback
+        player.setMediaItems(snapshot.items, snapshot.index.coerceIn(snapshot.items.indices), snapshot.positionMs)
+        player.repeatMode = snapshot.repeatMode
+        player.shuffleModeEnabled = snapshot.shuffleEnabled
+        player.prepare()
+        currentMediaMetadata.value = snapshot.metadata
+        if (snapshot.playWhenReady) player.play() else player.pause()
+        refreshPlaybackNotification()
+        return true
+    }
+
+    private fun discardRadioReturnSnapshot() {
+        radioReturnSnapshot?.let { snapshot ->
+            crossfadeEnabled = snapshot.crossfadeEnabled
+            automixEnabled = snapshot.automixEnabled
+            suppressAutoPlayback = snapshot.suppressAutoPlayback
+        }
+        radioReturnSnapshot = null
+    }
+
     internal suspend fun recoverSong(mediaId: String, playbackData: YTPlayerUtils.PlaybackData? = null) =
         playbackRecoveryEngine.recoverSong(mediaId, playbackData)
 
@@ -1027,6 +1116,7 @@ class MusicService :
 
     fun playQueue(queue: Queue, playWhenReady: Boolean = true) {
         stopVideoPlayback(restoreMusic = false)
+        discardRadioReturnSnapshot()
         playQueueInternal(queue, playWhenReady)
     }
     fun startRadioSeamlessly() {
