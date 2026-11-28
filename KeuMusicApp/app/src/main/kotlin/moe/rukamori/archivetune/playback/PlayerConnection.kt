@@ -307,6 +307,31 @@ class PlayerConnection(
         }
     }
 
+    fun startRadioPlayback(items: List<MediaItem>, startIndex: Int) {
+        synchronized(this) {
+            playRequestGeneration++
+            service.startRadioPlayback(items, startIndex)
+        }
+    }
+
+    fun isRadioPlayback(): Boolean = service.isRadioPlayback()
+
+    fun skipToNextRadioStation() {
+        if (!isRadioPlayback()) return
+        player.seekToNextMediaItem()
+        player.prepare()
+        player.playWhenReady = true
+    }
+
+    fun skipToPreviousRadioStation() {
+        if (!isRadioPlayback()) return
+        player.seekToPreviousMediaItem()
+        player.prepare()
+        player.playWhenReady = true
+    }
+
+    fun restoreMusicPlaybackFromRadio(): Boolean = service.restoreMusicPlaybackFromRadio()
+
     fun playNext(item: MediaItem) = playNext(listOf(item))
 
     fun playNext(items: List<MediaItem>) {
