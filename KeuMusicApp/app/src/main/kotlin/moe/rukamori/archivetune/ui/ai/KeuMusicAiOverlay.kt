@@ -401,7 +401,7 @@ private fun HologramFace(size: Dp, pulse: Float, mouthMotion: Float, emotion: Ke
             }
         }
         Canvas(Modifier.fillMaxSize()) {
-            drawCircle(AiCyan.copy(alpha = 0.16f * pulse), radius = minOf(size.width, size.height) * 0.47f, style = Stroke(width = 1.dp.toPx()))
+            drawCircle(AiCyan.copy(alpha = 0.16f * pulse), radius = minOf(this.size.width, this.size.height) * 0.47f, style = Stroke(width = 1.dp.toPx()))
         }
     }
 }
