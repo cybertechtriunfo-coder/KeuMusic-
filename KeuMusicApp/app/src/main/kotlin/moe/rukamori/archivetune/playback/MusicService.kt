@@ -325,6 +325,7 @@ class MusicService :
         val crossfadeEnabled: Boolean,
         val automixEnabled: Boolean,
         val suppressAutoPlayback: Boolean,
+        val playbackSource: PlaybackSource,
     )
 
     private var radioReturnSnapshot: RadioReturnSnapshot? = null
@@ -778,6 +779,7 @@ class MusicService :
                     crossfadeEnabled = crossfadeEnabled,
                     automixEnabled = automixEnabled,
                     suppressAutoPlayback = suppressAutoPlayback,
+                    playbackSource = currentPlaybackSource,
                 )
             }
             queueManager.setExternalPlaybackQueue(EmptyQueue, "Rádio KeuMusic Top")
@@ -785,6 +787,7 @@ class MusicService :
         crossfadeEnabled = false
         automixEnabled = false
         suppressAutoPlayback = true
+        currentPlaybackSource = PlaybackSource.YT_MUSIC
         player.repeatMode = REPEAT_MODE_OFF
         player.shuffleModeEnabled = false
         val selectedIndex = startIndex.coerceIn(items.indices)
@@ -804,6 +807,7 @@ class MusicService :
         crossfadeEnabled = snapshot.crossfadeEnabled
         automixEnabled = snapshot.automixEnabled
         suppressAutoPlayback = snapshot.suppressAutoPlayback
+        currentPlaybackSource = snapshot.playbackSource
         player.setMediaItems(snapshot.items, snapshot.index.coerceIn(snapshot.items.indices), snapshot.positionMs)
         player.repeatMode = snapshot.repeatMode
         player.shuffleModeEnabled = snapshot.shuffleEnabled
@@ -819,6 +823,7 @@ class MusicService :
             crossfadeEnabled = snapshot.crossfadeEnabled
             automixEnabled = snapshot.automixEnabled
             suppressAutoPlayback = snapshot.suppressAutoPlayback
+            currentPlaybackSource = snapshot.playbackSource
         }
         radioReturnSnapshot = null
     }
