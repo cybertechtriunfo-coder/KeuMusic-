@@ -42,6 +42,7 @@ import moe.rukamori.archivetune.spotify.Spotify
 import moe.rukamori.archivetune.spotify.SpotifyGraphqlClient
 import moe.rukamori.archivetune.spotify.SpotifyHashDiscovery
 import moe.rukamori.archivetune.spotify.SpotifyHashRefresher
+import moe.rukamori.archivetune.ui.ai.engine.KeuOfflineSpeechEngine
 import moe.rukamori.archivetune.ui.ai.engine.KeuOfflineTtsEngine
 import moe.rukamori.archivetune.ui.player.CanvasArtworkPlaybackCache
 import moe.rukamori.archivetune.ui.screens.settings.graphics.DeviceGraphicsClassifier
@@ -123,6 +124,20 @@ class App :
         if (filesDir.usableSpace < 350L * 1024L * 1024L) return
 
         applicationScope.launch(Dispatchers.IO) {
+            // Prepare the speech-to-text model before the user enables the AI.
+            // This does not request microphone access or start audio capture.
+            val speechEngine = KeuOfflineSpeechEngine(applicationContext)
+            try {
+                speechEngine.prepareModel()
+                Timber.tag("KeuMusicAI").i("Offline Portuguese speech-recognition model is ready.")
+            } catch (error: Exception) {
+                Timber.tag("KeuMusicAI").w(error, "Could not preload speech recognition; it will retry when hands-free mode starts.")
+            } finally {
+                speechEngine.release()
+            }
+
+            // Prepare the male offline fallback voice independently; failure of one
+            // preload must not prevent the other engine from becoming available.
             val voiceEngine = KeuOfflineTtsEngine(applicationContext)
             try {
                 voiceEngine.prepareAssets { message ->
