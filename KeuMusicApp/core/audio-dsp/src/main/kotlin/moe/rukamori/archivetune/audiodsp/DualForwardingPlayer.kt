@@ -26,6 +26,31 @@ class DualForwardingPlayer(
         super.seekToPreviousMediaItem()
     }
 
+    override fun seekToNext() {
+        if (canHandleNextMediaItem?.invoke() == true && onNextMediaItemRequested?.invoke() == true) return
+        super.seekToNext()
+    }
+
+    override fun seekToPrevious() {
+        if (canHandlePreviousMediaItem?.invoke() == true && onPreviousMediaItemRequested?.invoke() == true) return
+        super.seekToPrevious()
+    }
+
+    override fun hasNextMediaItem(): Boolean =
+        canHandleNextMediaItem?.invoke() == true || super.hasNextMediaItem()
+
+    override fun hasPreviousMediaItem(): Boolean =
+        canHandlePreviousMediaItem?.invoke() == true || super.hasPreviousMediaItem()
+
+    override fun isCommandAvailable(command: Int): Boolean =
+        when (command) {
+            Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM ->
+                canHandleNextMediaItem?.invoke() == true || super.isCommandAvailable(command)
+            Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM ->
+                canHandlePreviousMediaItem?.invoke() == true || super.isCommandAvailable(command)
+            else -> super.isCommandAvailable(command)
+        }
+
     override fun getAvailableCommands(): Player.Commands {
         val commands = super.getAvailableCommands().buildUpon()
         if (canHandleNextMediaItem?.invoke() == true) {
