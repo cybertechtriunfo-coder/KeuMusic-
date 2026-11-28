@@ -367,14 +367,26 @@ fun RadioTopScreen(navController: NavController) {
                     color = MaterialTheme.colorScheme.primaryContainer,
                     shape = RoundedCornerShape(14.dp),
                 ) {
-                    Text(
-                        text = "${if (isPlaying) "TOCANDO AGORA" else "PAUSADA"} • ${station.name} — controles no player principal",
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "${if (isPlaying) "TOCANDO AGORA" else "PAUSADA"} • ${station.name}",
+                            modifier = Modifier.weight(1f),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (playerConnection?.canRestoreMusicPlaybackFromRadio() == true) {
+                            OutlinedButton(onClick = {
+                                playerConnection.restoreMusicPlaybackFromRadio()
+                                selectedStation = null
+                            }) { Text("Voltar à música") }
+                        }
+                    }
                 }
             }
             OutlinedTextField(
