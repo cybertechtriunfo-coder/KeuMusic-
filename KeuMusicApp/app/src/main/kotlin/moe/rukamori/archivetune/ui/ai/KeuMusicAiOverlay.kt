@@ -197,7 +197,6 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                             )
                             MiniControl(if (voiceListening) "Ⅱ" else "MIC") { voiceToggleRequest++ }
                             MiniControl("−") { avatarScale = (avatarScale - 0.1f).coerceIn(0.7f, 1.5f) }
-                            MiniControl("+") { avatarScale = (avatarScale + 0.1f).coerceIn(0.7f, 1.5f) }
                             MiniControl("⌄") { expanded = false }
                             MiniControl("×") { dismissed = true; expanded = false }
                         }
