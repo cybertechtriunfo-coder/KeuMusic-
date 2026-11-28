@@ -55,6 +55,7 @@ fun KeuMusicAiConversation(
     onSpeakingChanged: (Boolean) -> Unit,
     onStatusChanged: (String) -> Unit = {},
     onTranscriptChanged: (String) -> Unit = {},
+    onAssistantMessageChanged: (String) -> Unit = {},
     onPlayNext: () -> Unit,
     onPlayPrevious: () -> Unit,
     onPausePlayback: () -> Unit,
@@ -323,6 +324,7 @@ fun KeuMusicAiConversation(
     }
 
     fun speak(answer: String) {
+        onAssistantMessageChanged(answer)
         addConversationLine("KeuMusic", answer)
         if (voiceReady || systemTtsReady) {
             playAnswer(answer)
@@ -341,6 +343,7 @@ fun KeuMusicAiConversation(
                     "Estou aqui para conversar com você, ajudar a encontrar músicas e controlar a reprodução " +
                     "dentro do KeuMusic. Primeiro, quero conhecer você: como posso chamar você? " +
                     "Pode responder falando. Depois, vamos conversar naturalmente, sem precisar tocar em botões nem repetir meu nome."
+            onAssistantMessageChanged(welcome)
             addConversationLine("KeuMusic", welcome)
             // A saudação inicial usa a voz oficial ElevenLabs do KeuMusic.
             // A voz local e o TTS do Android ficam apenas como alternativas.
