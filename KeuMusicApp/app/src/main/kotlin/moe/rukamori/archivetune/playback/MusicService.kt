@@ -1142,6 +1142,7 @@ class MusicService :
     }
     fun stopAndClearPlayback(clearPersistentState: Boolean = false) {
         stopVideoPlayback(restoreMusic = false)
+        discardRadioReturnSnapshot()
         stopAndClearPlaybackInternal(clearPersistentState)
     }
     fun playNext(items: List<MediaItem>) {
