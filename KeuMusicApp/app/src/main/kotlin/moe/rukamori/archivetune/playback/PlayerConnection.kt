@@ -316,6 +316,8 @@ class PlayerConnection(
 
     fun isRadioPlayback(): Boolean = service.isRadioPlayback()
 
+    fun canRestoreMusicPlaybackFromRadio(): Boolean = service.canRestoreMusicPlaybackFromRadio()
+
     fun skipToNextRadioStation() {
         if (!isRadioPlayback()) return
         player.seekToNextMediaItem()
