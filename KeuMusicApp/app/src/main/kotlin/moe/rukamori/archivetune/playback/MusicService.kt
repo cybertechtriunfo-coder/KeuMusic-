@@ -1127,6 +1127,7 @@ class MusicService :
     }
     fun clearQueue() {
         stopVideoPlayback(restoreMusic = false)
+        if (isRadioPlayback()) restoreMusicPlaybackFromRadio()
         clearQueueInternal()
     }
     fun onInfiniteQueueDisabled() = onInfiniteQueueDisabledInternal()
@@ -1145,14 +1146,17 @@ class MusicService :
     }
     fun playNext(items: List<MediaItem>) {
         stopVideoPlayback(restoreMusic = false)
+        if (isRadioPlayback()) restoreMusicPlaybackFromRadio()
         playNextInternal(items)
     }
     fun addToQueue(items: List<MediaItem>) {
         stopVideoPlayback(restoreMusic = false)
+        if (isRadioPlayback()) restoreMusicPlaybackFromRadio()
         addToQueueInternal(items)
     }
     fun playFromVoiceSearch(query: String) {
         stopVideoPlayback(restoreMusic = false)
+        if (isRadioPlayback()) restoreMusicPlaybackFromRadio()
         playFromVoiceSearchInternal(query)
     }
     internal fun toggleLibrary() = toggleLibraryInternal()
