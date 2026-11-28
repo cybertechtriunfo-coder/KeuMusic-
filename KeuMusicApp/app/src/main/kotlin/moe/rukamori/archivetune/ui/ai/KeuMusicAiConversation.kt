@@ -368,11 +368,13 @@ fun KeuMusicAiConversation(
                     "Pode responder falando. Depois, vamos conversar naturalmente, sem precisar tocar em botões nem repetir meu nome."
             onAssistantMessageChanged(welcome)
             addConversationLine("KeuMusic", welcome)
-            // A saudação inicial usa a voz oficial ElevenLabs do KeuMusic.
-            // A voz local e o TTS do Android ficam apenas como alternativas.
+            // The hologram boots first: a short original cybernetic sound plays
+            // locally, then the official KeuMusic welcome voice begins.
+            voiceStatus = "Inicializando o holograma KeuMusic..."
+            KeuHologramStartupSound.play(context)
             pendingSpeechUseSystemTts = false
             pendingSpeech = welcome
-            voiceStatus = "Iniciando as boas-vindas pela voz disponível no celular. A voz própria do Keu será preparada em segundo plano."
+            voiceStatus = "Holograma pronto • iniciando as boas-vindas do Keu."
         }
     }
 
