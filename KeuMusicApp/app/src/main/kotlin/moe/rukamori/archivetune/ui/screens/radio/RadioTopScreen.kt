@@ -253,13 +253,18 @@ fun RadioTopScreen(navController: NavController) {
     var selectedStation by remember { mutableStateOf<RadioStation?>(null) }
     var isPlaying by remember { mutableStateOf(player?.isPlaying == true) }
 
-    DisposableEffect(player) {
+    DisposableEffect(player, stations) {
         if (player == null) return@DisposableEffect onDispose { }
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                val id = mediaItem?.mediaId?.removePrefix("keumusic-radio:")
-                selectedStation = stations.firstOrNull { it.id == id } ?: selectedStation
+                val mediaId = mediaItem?.mediaId.orEmpty()
+                selectedStation = if (mediaId.startsWith("keumusic-radio:")) {
+                    val id = mediaId.removePrefix("keumusic-radio:")
+                    stations.firstOrNull { it.id == id }
+                } else {
+                    null
+                }
             }
         }
         player.addListener(listener)
@@ -305,6 +310,14 @@ fun RadioTopScreen(navController: NavController) {
     }
 
     LaunchedEffect(Unit) { loadStations() }
+
+    LaunchedEffect(player, stations) {
+        val mediaId = player?.currentMediaItem?.mediaId.orEmpty()
+        if (mediaId.startsWith("keumusic-radio:")) {
+            val id = mediaId.removePrefix("keumusic-radio:")
+            selectedStation = stations.firstOrNull { it.id == id }
+        }
+    }
 
     val filtered = remember(stations, selectedState, selectedCity, popularOnly, searchQuery) {
         stations.filter { station ->
