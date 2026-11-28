@@ -105,14 +105,14 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
         if (program == 0 || sphere == null) return
         GLES20.glUseProgram(program)
         val seconds = android.os.SystemClock.uptimeMillis() / 1000f
-        val turn = sin(seconds * 0.72f) * 8f
+        val headTurn = sin(seconds * 0.72f) * 8f
         val breathing = sin(seconds * 1.65f) * 0.018f
-        val blinkPhase = (seconds % 4.1f)
+        val blinkPhase = seconds % 4.1f
         val blinking = blinkPhase in 3.82f..3.94f
         val eyeHeight = if (blinking) 0.008f else 0.042f
-        val mouthOpen = if (speaking) 0.025f + (0.075f * (0.5f + 0.5f * sin(seconds * 13f))) else 0.018f
+        val mouthOpen = if (speaking) 0.025f + 0.075f * (0.5f + 0.5f * sin(seconds * 13f)) else 0.018f
 
-        // Neck and shoulders create a visible bust silhouette with real depth.
+        // Metallic shoulders and chest: a compact upper-body silhouette.
         drawSphere(0f, -0.57f, 0f, 0.25f, 0.34f, 0.23f, 0.07f, 0.35f, 0.52f, 1f)
         drawSphere(0f, -0.92f, -0.02f, 0.63f, 0.42f, 0.31f, 0.035f, 0.18f, 0.31f, 0.95f)
         drawSphere(-0.48f, -0.79f, 0f, 0.25f, 0.31f, 0.25f, 0.06f, 0.39f, 0.58f, 0.95f)
@@ -120,42 +120,50 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
         drawSphere(0f, -0.83f, 0.285f, 0.20f, 0.17f, 0.045f, 0.08f, 0.82f, 1f, 1f)
         drawSphere(0f, -0.83f, 0.325f, 0.105f, 0.09f, 0.035f, 0.35f, 0.96f, 1f, 1f)
 
-        // The head is assembled from layered ellipsoids, not a flat sprite.
-        Matrix.setIdentityM(model, 0)
-        Matrix.translateM(model, 0, 0f, 0.30f, 0f)
-        Matrix.rotateM(model, 0, turn, 0f, 1f, 0f)
-        Matrix.scaleM(model, 0, 0.57f, 0.70f + breathing, 0.48f)
-        drawModel(model, 0.045f, 0.23f, 0.36f, 0.98f)
+        // Human-shaped holographic face with soft jaw and cheek volume.
+        drawHeadSphere(0f, 0.30f, 0f, 0.535f, 0.70f + breathing, 0.445f, 0.12f, 0.47f, 0.61f, 1f, headTurn)
+        drawHeadSphere(-0.49f, 0.25f, 0.015f, 0.105f, 0.17f, 0.13f, 0.10f, 0.38f, 0.55f, 1f, headTurn)
+        drawHeadSphere(0.49f, 0.25f, 0.015f, 0.105f, 0.17f, 0.13f, 0.10f, 0.38f, 0.55f, 1f, headTurn)
 
-        Matrix.setIdentityM(model, 0)
-        Matrix.translateM(model, 0, 0f, 0.30f, 0.085f)
-        Matrix.rotateM(model, 0, turn, 0f, 1f, 0f)
-        Matrix.scaleM(model, 0, 0.505f, 0.625f + breathing, 0.425f)
-        drawModel(model, 0.20f, 0.57f, 0.72f, 0.96f)
+        // Dark futuristic hair, shaped as a swept crown and side locks.
+        drawHeadSphere(0f, 0.79f, -0.015f, 0.555f, 0.315f, 0.465f, 0.012f, 0.035f, 0.075f, 1f, headTurn)
+        drawHeadSphere(-0.405f, 0.58f, 0.025f, 0.115f, 0.285f, 0.30f, 0.018f, 0.075f, 0.12f, 1f, headTurn)
+        drawHeadSphere(0.405f, 0.58f, 0.025f, 0.115f, 0.285f, 0.30f, 0.018f, 0.075f, 0.12f, 1f, headTurn)
+        drawHeadSphere(-0.18f, 1.015f, 0.035f, 0.22f, 0.115f, 0.22f, 0.025f, 0.095f, 0.15f, 1f, headTurn)
+        drawHeadSphere(0.08f, 1.045f, 0.015f, 0.23f, 0.105f, 0.20f, 0.025f, 0.095f, 0.15f, 1f, headTurn)
+        drawHeadSphere(0.27f, 0.98f, -0.015f, 0.17f, 0.10f, 0.19f, 0.018f, 0.065f, 0.12f, 1f, headTurn)
 
-        // Visor and facial details sit on the front surface.
-        Matrix.setIdentityM(model, 0)
-        Matrix.translateM(model, 0, 0f, 0.43f, 0.438f)
-        Matrix.rotateM(model, 0, turn, 0f, 1f, 0f)
-        Matrix.scaleM(model, 0, 0.405f, 0.235f, 0.055f)
-        drawModel(model, 0.012f, 0.065f, 0.12f, 1f)
-
+        // Brow, eyes, nose and mouth remain attached to the rotating head.
+        drawHeadSphere(-0.19f, 0.55f, 0.402f, 0.145f, 0.035f, 0.035f, 0.018f, 0.075f, 0.13f, 1f, headTurn)
+        drawHeadSphere(0.19f, 0.55f, 0.402f, 0.145f, 0.035f, 0.035f, 0.018f, 0.075f, 0.13f, 1f, headTurn)
         val eyeColor = when (emotion) {
             2 -> floatArrayOf(0.62f, 0.43f, 1f)
             1 -> floatArrayOf(0.22f, 0.96f, 1f)
             else -> floatArrayOf(0.24f, 0.88f, 1f)
         }
-        drawFaceDetail(-0.19f, 0.45f, 0.49f, 0.105f, eyeHeight, 0.035f, eyeColor)
-        drawFaceDetail(0.19f, 0.45f, 0.49f, 0.105f, eyeHeight, 0.035f, eyeColor)
-        drawFaceDetail(0f, 0.18f, 0.505f, 0.12f, mouthOpen, 0.025f, floatArrayOf(0.25f, 0.95f, 1f))
+        drawHeadSphere(-0.19f, 0.43f, 0.424f, 0.105f, eyeHeight, 0.035f, eyeColor[0], eyeColor[1], eyeColor[2], 1f, headTurn)
+        drawHeadSphere(0.19f, 0.43f, 0.424f, 0.105f, eyeHeight, 0.035f, eyeColor[0], eyeColor[1], eyeColor[2], 1f, headTurn)
+        drawHeadSphere(0f, 0.28f, 0.455f, 0.055f, 0.115f, 0.065f, 0.20f, 0.64f, 0.78f, 1f, headTurn)
+        drawHeadSphere(0f, 0.105f, 0.438f, 0.12f, mouthOpen, 0.028f, 0.018f, 0.12f, 0.19f, 1f, headTurn)
 
-        // Side modules, brow ridge and antenna give the hologram a mechanical profile.
-        drawSphere(-0.52f, 0.28f, 0.01f, 0.12f, 0.22f, 0.18f, 0.06f, 0.42f, 0.66f, 1f)
-        drawSphere(0.52f, 0.28f, 0.01f, 0.12f, 0.22f, 0.18f, 0.06f, 0.42f, 0.66f, 1f)
-        drawSphere(0f, 1.02f, -0.02f, 0.035f, 0.14f, 0.035f, 0.15f, 0.55f, 0.72f, 0.9f)
-        drawSphere(0f, 1.16f, -0.02f, 0.075f, 0.075f, 0.075f, 0.15f, 0.88f, 1f, 1f)
+        // Small luminous temple details and a cyan collar complete the Jarvis-like look.
+        drawHeadSphere(-0.48f, 0.30f, 0.13f, 0.045f, 0.12f, 0.06f, 0.18f, 0.88f, 1f, 0.9f, headTurn)
+        drawHeadSphere(0.48f, 0.30f, 0.13f, 0.045f, 0.12f, 0.06f, 0.18f, 0.88f, 1f, 0.9f, headTurn)
+        drawSphere(0f, -0.58f, 0.205f, 0.27f, 0.055f, 0.035f, 0.12f, 0.78f, 0.96f, 1f)
+    }
 
-        // The layered cyan edges and illuminated chest core provide the holographic finish.
+    private fun drawHeadSphere(
+        x: Float, y: Float, z: Float,
+        sx: Float, sy: Float, sz: Float,
+        r: Float, g: Float, b: Float, alpha: Float,
+        rotationY: Float,
+    ) {
+        Matrix.setIdentityM(model, 0)
+        Matrix.translateM(model, 0, 0f, 0.30f, 0f)
+        Matrix.rotateM(model, 0, rotationY, 0f, 1f, 0f)
+        Matrix.translateM(model, 0, x, y - 0.30f, z)
+        Matrix.scaleM(model, 0, sx, sy, sz)
+        drawModel(model, r, g, b, alpha)
     }
 
     private fun drawFaceDetail(
