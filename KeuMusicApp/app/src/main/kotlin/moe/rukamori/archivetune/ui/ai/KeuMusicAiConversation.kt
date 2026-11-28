@@ -572,8 +572,9 @@ fun KeuMusicAiConversation(
         }
     }
 
-    DisposableEffect(ttsEngine) {
+    DisposableEffect(ttsEngine, cloudTtsEngine) {
         onDispose {
+            cloudTtsEngine.stop()
             ttsEngine.release()
             onSpeakingChanged(false)
         }
