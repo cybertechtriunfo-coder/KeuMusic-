@@ -67,8 +67,10 @@ import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.ui.main.LocalPlayerConnection
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MediaMetadata.MEDIA_TYPE_MUSIC
 import androidx.media3.common.Player
 import org.json.JSONArray
+import moe.rukamori.archivetune.models.MediaMetadata as KeuMediaMetadata
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.Normalizer
@@ -331,14 +333,32 @@ fun RadioTopScreen(navController: NavController) {
 
     fun playStation(station: RadioStation) {
         val queue = filtered.map { radio ->
+            val artistLabel = listOf(radio.city ?: radio.state, radio.genre)
+                .filter { it.isNotBlank() }
+                .joinToString(" • ")
+                .ifBlank { "Rádio ao vivo" }
             MediaItem.Builder()
                 .setMediaId("keumusic-radio:${radio.id}")
                 .setUri(radio.stream)
-                .setMediaMetadata(MediaMetadata.Builder()
-                    .setTitle(radio.name)
-                    .setArtist(listOf(radio.city ?: radio.state, radio.genre).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "Rádio ao vivo" })
-                    .setArtworkUri(radio.logo?.let(Uri::parse))
-                    .build())
+                .setTag(
+                    KeuMediaMetadata(
+                        id = "keumusic-radio:${radio.id}",
+                        title = radio.name,
+                        artists = listOf(KeuMediaMetadata.Artist(id = null, name = artistLabel)),
+                        duration = 0,
+                        thumbnailUrl = radio.logo,
+                    ),
+                )
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(radio.name)
+                        .setSubtitle(artistLabel)
+                        .setArtist(artistLabel)
+                        .setArtworkUri(radio.logo?.let(Uri::parse))
+                        .setIsPlayable(true)
+                        .setMediaType(MEDIA_TYPE_MUSIC)
+                        .build(),
+                )
                 .build()
         }
         val index = filtered.indexOfFirst { it.id == station.id }.coerceAtLeast(0)
