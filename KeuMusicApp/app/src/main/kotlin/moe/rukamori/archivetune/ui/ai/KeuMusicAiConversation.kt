@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -64,6 +65,7 @@ fun KeuMusicAiConversation(
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
     startWithWelcome: Boolean = false,
+    onVoiceControlAvailable: (Boolean, () -> Unit) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     val conversationScope = rememberCoroutineScope()
@@ -203,6 +205,23 @@ fun KeuMusicAiConversation(
             KeuConversationMemory.clear(context)
             KeuLongTermMemory.clear(context)
             voiceStatus = "Memória local desativada • histórico e lembranças salvos apagados."
+        }
+    }
+
+    SideEffect {
+        onVoiceControlAvailable(handsFreeEnabled) {
+            if (!permissionGranted) {
+                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            } else {
+                handsFreeEnabled = !handsFreeEnabled
+                if (handsFreeEnabled) {
+                    voiceStatus = "Escuta automática ativada."
+                } else {
+                    waitingForCommand = false
+                    voiceEngine.stop()
+                    voiceStatus = "Escuta automática pausada."
+                }
+            }
         }
     }
 
