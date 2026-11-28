@@ -38,8 +38,8 @@ internal class KeuHologram3DView(context: Context) : GLSurfaceView(context) {
         isFocusable = false
     }
 
-    fun updateState(speaking: Boolean, emotion: Int, pulse: Float) {
-        hologramRenderer.updateState(speaking, emotion, pulse)
+    fun updateState(speaking: Boolean, emotion: Int, pulse: Float, gazeX: Float, gazeY: Float, touchReaction: Int) {
+        hologramRenderer.updateState(speaking, emotion, pulse, gazeX, gazeY, touchReaction)
         requestRender()
     }
 
@@ -53,6 +53,9 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
     @Volatile private var speaking = false
     @Volatile private var emotion = 0
     @Volatile private var pulse = 0.7f
+    @Volatile private var targetGazeX = 0f
+    @Volatile private var targetGazeY = 0f
+    @Volatile private var touchReaction = 0
 
     private var program = 0
     private var positionHandle = 0
@@ -67,10 +70,13 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
     private val mvp = FloatArray(16)
     private var surfaceRatio = 1f
 
-    fun updateState(isSpeaking: Boolean, newEmotion: Int, newPulse: Float) {
+    fun updateState(isSpeaking: Boolean, newEmotion: Int, newPulse: Float, gazeX: Float, gazeY: Float, newTouchReaction: Int) {
         speaking = isSpeaking
         emotion = newEmotion
         pulse = newPulse.coerceIn(0.2f, 1f)
+        targetGazeX = gazeX.coerceIn(-1f, 1f)
+        targetGazeY = gazeY.coerceIn(-1f, 1f)
+        touchReaction = newTouchReaction
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -105,7 +111,9 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
         if (program == 0 || sphere == null) return
         GLES20.glUseProgram(program)
         val seconds = android.os.SystemClock.uptimeMillis() / 1000f
-        val headTurn = sin(seconds * 0.72f) * 8f
+        val gazeX = targetGazeX
+        val gazeY = targetGazeY
+        val headTurn = sin(seconds * 0.72f) * 3.5f + gazeX * 10f
         val breathing = sin(seconds * 1.65f) * 0.018f
         val blinkPhase = seconds % 4.1f
         val blinking = blinkPhase in 3.82f..3.94f
@@ -113,7 +121,11 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
         // Speech-shaped movement: a slower, irregular syllabic envelope rather than a constant buzz.
         // The envelope is enabled only by the real TTS speaking callbacks.
         val syllableWave = (0.52f + 0.30f * sin(seconds * 6.4f) + 0.18f * sin(seconds * 10.1f + 0.7f)).coerceIn(0f, 1f)
-        val mouthOpen = if (speaking) 0.018f + 0.082f * syllableWave else 0.012f
+        val mouthOpen = when {
+            speaking -> 0.018f + 0.082f * syllableWave
+            touchReaction == 3 -> 0.052f
+            else -> 0.012f
+        }
 
         // Metallic shoulders and chest: a compact upper-body silhouette.
         drawSphere(0f, -0.57f, 0f, 0.25f, 0.34f, 0.23f, 0.07f, 0.35f, 0.52f, 1f)
@@ -146,17 +158,17 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
         }
         // Natural eyes: cool ivory sclera, warm hazel irises, dark pupils and tiny catchlights.
         // A subtle gaze drift makes it clear where Keu is looking instead of two solid blue lights.
-        val gazeX = sin(seconds * 0.43f) * 0.018f
-        val gazeY = sin(seconds * 0.31f + 0.8f) * 0.006f
+        val eyeGazeX = sin(seconds * 0.43f) * 0.006f + gazeX * 0.040f
+        val eyeGazeY = sin(seconds * 0.31f + 0.8f) * 0.003f - gazeY * 0.022f
         val scleraHeight = if (blinking) 0.008f else 0.052f
         drawHeadSphere(-0.19f, 0.43f, 0.424f, 0.112f, scleraHeight, 0.045f, 0.70f, 0.86f, 0.91f, 1f, headTurn)
         drawHeadSphere(0.19f, 0.43f, 0.424f, 0.112f, scleraHeight, 0.045f, 0.70f, 0.86f, 0.91f, 1f, headTurn)
         if (!blinking) {
             // Irises retain a faint cyan holographic rim but read as human hazel eyes.
-            drawHeadSphere(-0.19f + gazeX, 0.43f + gazeY, 0.466f, 0.047f, 0.047f, 0.018f, 0.34f, 0.22f, 0.12f, 1f, headTurn)
-            drawHeadSphere(0.19f + gazeX, 0.43f + gazeY, 0.466f, 0.047f, 0.047f, 0.018f, 0.34f, 0.22f, 0.12f, 1f, headTurn)
-            drawHeadSphere(-0.19f + gazeX, 0.43f + gazeY, 0.481f, 0.022f, 0.030f, 0.010f, 0.018f, 0.025f, 0.035f, 1f, headTurn)
-            drawHeadSphere(0.19f + gazeX, 0.43f + gazeY, 0.481f, 0.022f, 0.030f, 0.010f, 0.018f, 0.025f, 0.035f, 1f, headTurn)
+            drawHeadSphere(-0.19f + eyeGazeX, 0.43f + eyeGazeY, 0.466f, 0.047f, 0.047f, 0.018f, 0.34f, 0.22f, 0.12f, 1f, headTurn)
+            drawHeadSphere(0.19f + eyeGazeX, 0.43f + eyeGazeY, 0.466f, 0.047f, 0.047f, 0.018f, 0.34f, 0.22f, 0.12f, 1f, headTurn)
+            drawHeadSphere(-0.19f + eyeGazeX, 0.43f + eyeGazeY, 0.481f, 0.022f, 0.030f, 0.010f, 0.018f, 0.025f, 0.035f, 1f, headTurn)
+            drawHeadSphere(0.19f + eyeGazeX, 0.43f + eyeGazeY, 0.481f, 0.022f, 0.030f, 0.010f, 0.018f, 0.025f, 0.035f, 1f, headTurn)
             drawHeadSphere(-0.205f + gazeX, 0.448f + gazeY, 0.491f, 0.009f, 0.009f, 0.006f, 0.92f, 0.98f, 1f, 1f, headTurn)
             drawHeadSphere(0.175f + gazeX, 0.448f + gazeY, 0.491f, 0.009f, 0.009f, 0.006f, 0.92f, 0.98f, 1f, 1f, headTurn)
         }
