@@ -30,7 +30,7 @@ internal class KeuHologram3DView(context: Context) : GLSurfaceView(context) {
         setEGLContextClientVersion(2)
         setEGLConfigChooser(8, 8, 8, 8, 16, 0)
         holder.setFormat(android.graphics.PixelFormat.TRANSLUCENT)
-        setZOrderOnTop(false)
+        setZOrderOnTop(true)
         setRenderer(hologramRenderer)
         renderMode = RENDERMODE_CONTINUOUSLY
         setBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -155,8 +155,7 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
         drawSphere(0f, 1.02f, -0.02f, 0.035f, 0.14f, 0.035f, 0.15f, 0.55f, 0.72f, 0.9f)
         drawSphere(0f, 1.16f, -0.02f, 0.075f, 0.075f, 0.075f, 0.15f, 0.88f, 1f, 1f)
 
-        // A subtle outer glow sphere and chest core make the model read as holographic.
-        drawSphere(0f, 0.30f, -0.03f, 0.69f, 0.82f, 0.57f, 0.02f, 0.55f, 0.82f, 0.16f + pulse * 0.10f)
+        // The layered cyan edges and illuminated chest core provide the holographic finish.
     }
 
     private fun drawFaceDetail(
