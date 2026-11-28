@@ -740,6 +740,8 @@ class MusicService :
     fun isRadioPlayback(): Boolean =
         player.currentMediaItem?.mediaId?.startsWith("keumusic-radio:") == true
 
+    fun canRestoreMusicPlaybackFromRadio(): Boolean = radioReturnSnapshot != null
+
     /**
      * Starts a station queue through the service-owned shared player. The music timeline,
      * queue object and position are retained separately so radio navigation never mutates
