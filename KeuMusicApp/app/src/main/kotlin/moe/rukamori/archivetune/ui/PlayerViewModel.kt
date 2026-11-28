@@ -236,6 +236,19 @@ class PlayerViewModel @Inject constructor(
     // Единая точка входа для UI-действий шторки
     // ==========================================
     fun handleAction(action: PlayerAction) {
+        if (playerConnection?.isRadioPlayback() == true) {
+            when (action) {
+                is PlayerAction.Next, is PlayerAction.SkipNext -> {
+                    playerConnection?.skipToNextRadioStation()
+                    return
+                }
+                is PlayerAction.Previous, is PlayerAction.SkipPrevious -> {
+                    playerConnection?.skipToPreviousRadioStation()
+                    return
+                }
+                else -> Unit
+            }
+        }
         if (playerConnection?.service?.activeVideoPlayer != null) {
             when (action) {
                 is PlayerAction.Next, is PlayerAction.SkipNext -> {
