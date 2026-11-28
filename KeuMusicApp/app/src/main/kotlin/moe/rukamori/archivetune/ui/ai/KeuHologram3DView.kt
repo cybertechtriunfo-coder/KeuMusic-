@@ -195,9 +195,9 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
             val shader = GLES20.glCreateShader(type)
             GLES20.glShaderSource(shader, source)
             GLES20.glCompileShader(shader)
-            check(GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, IntArray(1), 0) == GLES20.GL_TRUE) {
-                GLES20.glGetShaderInfoLog(shader)
-            }
+            val status = IntArray(1)
+            GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, status, 0)
+            check(status[0] == GLES20.GL_TRUE) { GLES20.glGetShaderInfoLog(shader) }
             return shader
         }
         val vertex = compile(GLES20.GL_VERTEX_SHADER, vertexSource)
@@ -248,12 +248,12 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
         }
         val vertexBuffer = ByteBuffer.allocateDirect(vertices.size * 4)
             .order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
-                vertices.forEach(::put)
+                vertices.forEach { put(it) }
                 position(0)
             }
         val indexBuffer = ByteBuffer.allocateDirect(indices.size * 2)
             .order(ByteOrder.nativeOrder()).asShortBuffer().apply {
-                indices.forEach(::put)
+                indices.forEach { put(it) }
                 position(0)
             }
         return SphereMesh(vertexBuffer, indexBuffer, indices.size)
