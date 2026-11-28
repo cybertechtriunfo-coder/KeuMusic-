@@ -605,7 +605,18 @@ class MusicService :
                     localPlayer = localPlayer,
                     mediaItemResolver = CastMediaItemResolver(::resolveMediaItemForCast),
                 )
-        val initialDualForwardingPlayer = DualForwardingPlayer(basePlayer)
+        val initialDualForwardingPlayer = DualForwardingPlayer(basePlayer).apply {
+            canHandleNextMediaItem = { activeVideoPlayerInternal != null && videoAutoAdvanceEnabled }
+            canHandlePreviousMediaItem = { activeVideoPlayerInternal != null }
+            onNextMediaItemRequested = {
+                skipToNextVideoFromMediaSession()
+                true
+            }
+            onPreviousMediaItemRequested = {
+                skipToPreviousVideoFromMediaSession()
+                true
+            }
+        }
         val initialDeck = ExoDeck(player = localPlayer, djFilter = localDjFilter)
         controller =
             ExoDeckController(
@@ -1011,6 +1022,62 @@ class MusicService :
         videoNextEndpoint = WatchEndpoint(videoId = selectedVideoId)
         videoNextContinuation = null
         videoAutoAdvanceEnabled = true
+    }
+
+    private fun skipToNextVideoFromMediaSession() {
+        val active = activeVideoPlayerInternal ?: return
+        val currentId = active.currentMediaItem?.mediaId ?: return
+        if (videoAutoAdvanceJob?.isActive == true) return
+        videoAutoAdvanceJob = scope.launch {
+            try {
+                advanceVideoPlayback(active, currentId)
+            } finally {
+                if (videoAutoAdvanceJob === currentCoroutineContext()[Job]) {
+                    videoAutoAdvanceJob = null
+                }
+            }
+        }
+    }
+
+    private fun skipToPreviousVideoFromMediaSession() {
+        val active = activeVideoPlayerInternal ?: return
+        val previousId = if (videoQueueIndex > 0) videoQueue[--videoQueueIndex] else null
+        if (previousId == null) {
+            active.seekTo(0L)
+            return
+        }
+        videoAutoAdvanceJob?.cancel()
+        videoAutoAdvanceJob = scope.launch {
+            try {
+                val stream = withContext(Dispatchers.IO) {
+                    InnerTubeVideoResolver.resolve(videoId = previousId, preferredMaxHeight = 720)
+                }
+                val metadata = MediaMetadata(
+                    id = stream.id,
+                    title = stream.title,
+                    artists = listOf(MediaMetadata.Artist(id = null, name = stream.uploader)),
+                    duration = stream.durationSeconds.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                    thumbnailUrl = stream.thumbnailUrl,
+                    isMusicVideo = true,
+                )
+                val mediaSource = createVideoMediaSource(stream, metadata)
+                if (activeVideoPlayerInternal === active) {
+                    videoPlayedIds.add(previousId)
+                    videoNextEndpoint = WatchEndpoint(videoId = previousId)
+                    videoNextContinuation = null
+                    startVideoPlaybackInternal(mediaSource, metadata, preserveAutoAdvanceState = true)
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                android.util.Log.w("KeuMusicVideo", "Falha ao voltar para o vídeo anterior", error)
+                activeVideoPlayerInternal?.takeIf { it === active }?.seekTo(0L)
+            } finally {
+                if (videoAutoAdvanceJob === currentCoroutineContext()[Job]) {
+                    videoAutoAdvanceJob = null
+                }
+            }
+        }
     }
 
     private suspend fun advanceVideoPlayback(endedPlayer: ExoPlayer, endedVideoId: String) {
