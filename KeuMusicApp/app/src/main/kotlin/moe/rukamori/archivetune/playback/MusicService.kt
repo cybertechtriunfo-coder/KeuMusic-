@@ -828,6 +828,17 @@ class MusicService :
         radioReturnSnapshot = null
     }
 
+    /** Music queue mutations must never append music into the active radio station timeline. */
+    private fun restoreMusicBeforeQueueMutation() {
+        if (!isRadioPlayback()) return
+        if (!restoreMusicPlaybackFromRadio()) {
+            player.stop()
+            player.clearMediaItems()
+            currentMediaMetadata.value = null
+            queueManager.setExternalPlaybackQueue(EmptyQueue, null)
+        }
+    }
+
     internal suspend fun recoverSong(mediaId: String, playbackData: YTPlayerUtils.PlaybackData? = null) =
         playbackRecoveryEngine.recoverSong(mediaId, playbackData)
 
@@ -1201,7 +1212,7 @@ class MusicService :
     }
     fun clearQueue() {
         stopVideoPlayback(restoreMusic = false)
-        if (isRadioPlayback()) restoreMusicPlaybackFromRadio()
+        restoreMusicBeforeQueueMutation()
         clearQueueInternal()
     }
     fun onInfiniteQueueDisabled() = onInfiniteQueueDisabledInternal()
@@ -1221,17 +1232,17 @@ class MusicService :
     }
     fun playNext(items: List<MediaItem>) {
         stopVideoPlayback(restoreMusic = false)
-        if (isRadioPlayback()) restoreMusicPlaybackFromRadio()
+        restoreMusicBeforeQueueMutation()
         playNextInternal(items)
     }
     fun addToQueue(items: List<MediaItem>) {
         stopVideoPlayback(restoreMusic = false)
-        if (isRadioPlayback()) restoreMusicPlaybackFromRadio()
+        restoreMusicBeforeQueueMutation()
         addToQueueInternal(items)
     }
     fun playFromVoiceSearch(query: String) {
         stopVideoPlayback(restoreMusic = false)
-        if (isRadioPlayback()) restoreMusicPlaybackFromRadio()
+        restoreMusicBeforeQueueMutation()
         playFromVoiceSearchInternal(query)
     }
     internal fun toggleLibrary() = toggleLibraryInternal()
