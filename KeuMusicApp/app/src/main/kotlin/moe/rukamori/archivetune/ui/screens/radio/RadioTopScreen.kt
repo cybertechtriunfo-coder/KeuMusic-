@@ -342,9 +342,7 @@ fun RadioTopScreen(navController: NavController) {
                 .build()
         }
         val index = filtered.indexOfFirst { it.id == station.id }.coerceAtLeast(0)
-        player?.setMediaItems(queue, index, 0L)
-        player?.prepare()
-        player?.play()
+        playerConnection?.startRadioPlayback(queue, index)
         selectedStation = station
         isPlaying = true
     }
