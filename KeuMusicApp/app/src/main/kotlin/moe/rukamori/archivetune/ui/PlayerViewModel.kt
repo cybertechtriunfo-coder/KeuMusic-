@@ -539,11 +539,19 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun playNext() {
-        playbackStateHolder.playNext()
+        when {
+            playerConnection?.service?.activeVideoPlayer != null -> playerConnection?.playNextVideo()
+            playerConnection?.isRadioPlayback() == true -> playerConnection?.skipToNextRadioStation()
+            else -> playbackStateHolder.playNext()
+        }
     }
 
     fun playPrevious() {
-        playbackStateHolder.playPrevious()
+        when {
+            playerConnection?.service?.activeVideoPlayer != null -> playerConnection?.playPreviousVideo()
+            playerConnection?.isRadioPlayback() == true -> playerConnection?.skipToPreviousRadioStation()
+            else -> playbackStateHolder.playPrevious()
+        }
     }
 
     fun toggleShuffle() {
