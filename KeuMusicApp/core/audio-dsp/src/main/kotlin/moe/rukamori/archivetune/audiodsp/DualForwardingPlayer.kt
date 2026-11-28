@@ -10,6 +10,33 @@ class DualForwardingPlayer(
     var activePlayer: Player = playerA
         private set
 
+    /** Optional source-aware navigation hooks used while a dedicated video player is attached. */
+    var onNextMediaItemRequested: (() -> Boolean)? = null
+    var onPreviousMediaItemRequested: (() -> Boolean)? = null
+    var canHandleNextMediaItem: (() -> Boolean)? = null
+    var canHandlePreviousMediaItem: (() -> Boolean)? = null
+
+    override fun seekToNextMediaItem() {
+        if (canHandleNextMediaItem?.invoke() == true && onNextMediaItemRequested?.invoke() == true) return
+        super.seekToNextMediaItem()
+    }
+
+    override fun seekToPreviousMediaItem() {
+        if (canHandlePreviousMediaItem?.invoke() == true && onPreviousMediaItemRequested?.invoke() == true) return
+        super.seekToPreviousMediaItem()
+    }
+
+    override fun getAvailableCommands(): Player.Commands {
+        val commands = super.getAvailableCommands().buildUpon()
+        if (canHandleNextMediaItem?.invoke() == true) {
+            commands.add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+        }
+        if (canHandlePreviousMediaItem?.invoke() == true) {
+            commands.add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+        }
+        return commands.build()
+    }
+
     fun attachPlayer(newPlayer: Player) {
         if (activePlayer === newPlayer) return
         val previous = activePlayer
@@ -48,6 +75,7 @@ class DualForwardingPlayer(
                     forwardingListener.onPlaybackStateChanged(playbackState)
                     forwardingListener.onPlayWhenReadyChanged(playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
                     forwardingListener.onIsPlayingChanged(isPlaying)
+                    forwardingListener.onAvailableCommandsChanged(availableCommands)
                 }
             }
         }
