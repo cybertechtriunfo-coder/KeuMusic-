@@ -41,6 +41,9 @@ class KeuOfflineSpeechEngine(private val context: Context) {
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.tar.bz2"
         private const val MODEL_DIR = "keumusic-voice/whisper-tiny"
         private const val MIN_MODEL_BYTES = 1_000_000L
+        // Shared by the startup preloader and the live microphone engine so they
+        // never download/extract into the same files at the same time.
+        private val modelPreparationLock = Any()
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -96,7 +99,19 @@ class KeuOfflineSpeechEngine(private val context: Context) {
         )
     }
 
-    private fun ensureModel(): Boolean {
+    /**
+     * Downloads and validates Whisper without opening the microphone.
+     * Called during app startup so enabling hands-free mode can be immediate.
+     */
+    fun prepareModel(): Boolean = synchronized(modelPreparationLock) {
+        ensureModelLocked()
+    }
+
+    private fun ensureModel(): Boolean = synchronized(modelPreparationLock) {
+        ensureModelLocked()
+    }
+
+    private fun ensureModelLocked(): Boolean {
         val (encoder, decoder, tokens) = modelFiles()
         if (encoder.isFile && decoder.isFile && tokens.isFile &&
             encoder.length() > 10_000_000L && decoder.length() > 80_000_000L &&
