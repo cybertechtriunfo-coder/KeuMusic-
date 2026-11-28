@@ -5,7 +5,6 @@
  */
 package moe.rukamori.archivetune.ui.ai
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -114,12 +113,6 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
         animationSpec = infiniteRepeatable(animation = tween(1_650)),
         label = "keuHologramPulseAlpha",
     )
-    val mouthMotion by animateFloatAsState(
-        targetValue = if (aiSpeaking) 1f else 0f,
-        animationSpec = tween(if (aiSpeaking) 110 else 240),
-        label = "keuMouthMotion",
-    )
-
     // Keep the voice engine mounted while suppressing every visual element during video.
     Box(modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.size(1.dp)) {
@@ -198,7 +191,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                             MiniControl("⌄") { expanded = false }
                             MiniControl("×") { dismissed = true; expanded = false }
                         }
-                        HologramFace(size = 132.dp, pulse = pulse, mouthMotion = mouthMotion, emotion = emotion)
+                        HologramFace(size = (132f * avatarScale).dp, pulse = pulse, emotion = emotion)
                         Text(
                             text = if (voiceListening) "MICROFONE ATIVO • $voiceStatus" else voiceStatus,
                             color = AiCyan.copy(alpha = 0.95f),
@@ -246,7 +239,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                             .clickable { expanded = true },
                         contentAlignment = Alignment.Center,
                     ) {
-                        HologramFace(size = avatarSize, pulse = pulse, mouthMotion = mouthMotion, emotion = emotion)
+                        HologramFace(size = avatarSize, pulse = pulse, emotion = emotion)
                     }
 
                     if (bubbleMessage.isNotBlank()) {
@@ -347,7 +340,7 @@ private fun EmotionGlyph(modifier: Modifier = Modifier, emotion: KeuEmotion, pul
 }
 
 @Composable
-private fun HologramFace(size: Dp, pulse: Float, mouthMotion: Float, emotion: KeuEmotion) {
+private fun HologramFace(size: Dp, pulse: Float, emotion: KeuEmotion) {
     Box(
         modifier = Modifier
             .size(size)
