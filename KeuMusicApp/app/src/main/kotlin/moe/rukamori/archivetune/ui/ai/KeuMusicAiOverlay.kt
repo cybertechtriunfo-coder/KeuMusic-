@@ -79,7 +79,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
     var avatarScale by rememberSaveable { mutableFloatStateOf(1f) }
     var videoPlaybackActive by remember { mutableStateOf(false) }
     var voiceListening by rememberSaveable { mutableStateOf(false) }
-    var voiceToggleAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var voiceToggleRequest by rememberSaveable { mutableStateOf(0) }
 
     LaunchedEffect(Unit) {
         val preferences = context.getSharedPreferences("keumusic_ai_runtime", android.content.Context.MODE_PRIVATE)
@@ -136,10 +136,8 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                 onToggleShuffle = playerViewModel::toggleShuffle,
                 onToggleRepeat = playerViewModel::toggleRepeat,
                 startWithWelcome = showIntro,
-                onVoiceControlAvailable = { listening, action ->
-                    voiceListening = listening
-                    voiceToggleAction = action
-                },
+                voiceToggleRequest = voiceToggleRequest,
+                onVoiceListeningChanged = { voiceListening = it },
             )
         }
 
@@ -193,7 +191,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                             )
-                            MiniControl(if (voiceListening) "Ⅱ" else "MIC") { voiceToggleAction?.invoke() }
+                            MiniControl(if (voiceListening) "Ⅱ" else "MIC") { voiceToggleRequest++ }
                             MiniControl("−") { avatarScale = (avatarScale - 0.1f).coerceIn(0.7f, 1.5f) }
                             MiniControl("+") { avatarScale = (avatarScale + 0.1f).coerceIn(0.7f, 1.5f) }
                             MiniControl("⌄") { expanded = false }
