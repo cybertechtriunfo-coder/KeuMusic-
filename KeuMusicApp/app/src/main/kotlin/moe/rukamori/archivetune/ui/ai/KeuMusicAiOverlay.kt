@@ -162,9 +162,10 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                 }
 
                 if (expanded) {
+                    val expandedX = startX.coerceIn(0f, (maxWidthPx - with(density) { 260.dp.toPx() }).coerceAtLeast(0f))
                     Column(
                         modifier = Modifier
-                            .offset { IntOffset(startX.roundToInt(), (startY - with(density) { 310.dp.toPx() }).coerceAtLeast(8.dp.toPx(density)).roundToInt()) }
+                            .offset { IntOffset(expandedX.roundToInt(), (startY - with(density) { 310.dp.toPx() }).coerceAtLeast(8.dp.toPx(density)).roundToInt()) }
                             .widthIn(min = 224.dp, max = 260.dp)
                             .shadow(22.dp, RoundedCornerShape(24.dp))
                             .clip(RoundedCornerShape(24.dp))
