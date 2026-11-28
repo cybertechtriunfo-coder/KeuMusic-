@@ -253,13 +253,18 @@ fun RadioTopScreen(navController: NavController) {
     var selectedStation by remember { mutableStateOf<RadioStation?>(null) }
     var isPlaying by remember { mutableStateOf(player?.isPlaying == true) }
 
-    DisposableEffect(player) {
+    DisposableEffect(player, stations) {
         if (player == null) return@DisposableEffect onDispose { }
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                val id = mediaItem?.mediaId?.removePrefix("keumusic-radio:")
-                selectedStation = stations.firstOrNull { it.id == id } ?: selectedStation
+                val mediaId = mediaItem?.mediaId.orEmpty()
+                selectedStation = if (mediaId.startsWith("keumusic-radio:")) {
+                    val id = mediaId.removePrefix("keumusic-radio:")
+                    stations.firstOrNull { it.id == id }
+                } else {
+                    null
+                }
             }
         }
         player.addListener(listener)
@@ -306,6 +311,14 @@ fun RadioTopScreen(navController: NavController) {
 
     LaunchedEffect(Unit) { loadStations() }
 
+    LaunchedEffect(player, stations) {
+        val mediaId = player?.currentMediaItem?.mediaId.orEmpty()
+        if (mediaId.startsWith("keumusic-radio:")) {
+            val id = mediaId.removePrefix("keumusic-radio:")
+            selectedStation = stations.firstOrNull { it.id == id }
+        }
+    }
+
     val filtered = remember(stations, selectedState, selectedCity, popularOnly, searchQuery) {
         stations.filter { station ->
             (selectedState == "Todos os estados" || normalizedRadioName(station.state).contains(normalizedRadioName(selectedState)) || (selectedState == "Goiás" && station.city != null)) &&
@@ -336,57 +349,6 @@ fun RadioTopScreen(navController: NavController) {
         isPlaying = true
     }
 
-    if (selectedStation != null) {
-        val station = selectedStation!!
-        Column(
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { selectedStation = null }) { Text("Voltar às rádios") }
-                Spacer(Modifier.weight(1f))
-                Text("RÁDIO KEUMUSIC TOP", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            }
-            Spacer(Modifier.weight(1f))
-            if (!station.logo.isNullOrBlank()) {
-                AsyncImage(
-                    model = station.logo,
-                    contentDescription = "Capa de ${station.name}",
-                    modifier = Modifier.size(250.dp).clip(RoundedCornerShape(30.dp)),
-                )
-            } else {
-                Box(
-                    Modifier.size(250.dp).clip(RoundedCornerShape(30.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFF075568), Color(0xFF172A55)))),
-                    contentAlignment = Alignment.Center,
-                ) { Text("◉", color = Color.White, fontSize = 104.sp) }
-            }
-            Spacer(Modifier.height(28.dp))
-            Text(station.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(listOf(station.city ?: station.state, station.genre).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "Rádio brasileira" },
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(16.dp))
-            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = CircleShape) {
-                Text("●  AO VIVO", Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold)
-            }
-            Spacer(Modifier.height(28.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { player?.seekToPreviousMediaItem() }, enabled = (player?.mediaItemCount ?: 0) > 1) { Text("|◀") }
-                Spacer(Modifier.size(18.dp))
-                Button(onClick = {
-                    if (player?.isPlaying == true) player.pause() else player?.play()
-                    isPlaying = player?.isPlaying == true
-                }) { Text(if (isPlaying) "Pausar" else "Reproduzir") }
-                Spacer(Modifier.size(18.dp))
-                OutlinedButton(onClick = { player?.seekToNextMediaItem() }, enabled = (player?.mediaItemCount ?: 0) > 1) { Text("▶|") }
-            }
-            Spacer(Modifier.weight(1f))
-        }
-    } else {
         Column(
             Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
                 .windowInsetsPadding(WindowInsets.statusBars)
@@ -400,6 +362,22 @@ fun RadioTopScreen(navController: NavController) {
                 OutlinedButton(onClick = { navController.navigateUp() }) { Text("Voltar") }
                 Text("Rádio KeuMusic Top", Modifier.weight(1f).padding(start = 12.dp),
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            selectedStation?.let { station ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text(
+                        text = "${if (isPlaying) "TOCANDO AGORA" else "PAUSADA"} • ${station.name} — controles no player principal",
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             OutlinedTextField(
                 value = searchQuery,
@@ -483,5 +461,4 @@ fun RadioTopScreen(navController: NavController) {
                 }
             }
         }
-    }
 }

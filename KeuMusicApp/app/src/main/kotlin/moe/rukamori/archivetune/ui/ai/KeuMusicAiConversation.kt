@@ -46,6 +46,7 @@ import java.util.Locale
 import moe.rukamori.archivetune.ai.KeuMusicAiBrain
 import moe.rukamori.archivetune.ui.ai.engine.KeuOfflineSpeechEngine
 import moe.rukamori.archivetune.ui.ai.engine.KeuOfflineTtsEngine
+import moe.rukamori.archivetune.ui.ai.engine.KeuElevenLabsTtsEngine
 
 private data class KeuMusicAiLine(val author: String, val message: String)
 
@@ -89,6 +90,7 @@ fun KeuMusicAiConversation(
     var onboardingNamePending by rememberSaveable { mutableStateOf(false) }
     val voiceEngine = remember(context) { KeuOfflineSpeechEngine(context) }
     val ttsEngine = remember(context) { KeuOfflineTtsEngine(context) }
+    val cloudTtsEngine = remember(context) { KeuElevenLabsTtsEngine(context) }
 
     // Android TTS is permitted only when a masculine pt-BR voice is positively
     // identified. Otherwise the greeting waits for the dedicated Piper Cadu voice;
@@ -224,16 +226,11 @@ fun KeuMusicAiConversation(
         }
     }
 
-    LaunchedEffect(ttsEngine) {
-        voiceReady = false
-        try {
-            ttsEngine.initialize { voiceStatus = it }
-            voiceReady = true
-            voiceStatus = "Voz Piper Cadu pt-BR pronta • processamento offline"
-        } catch (error: Exception) {
-            voiceReady = false
-            voiceStatus = "Não consegui preparar a voz masculina: ${error.message ?: "erro desconhecido"}"
-        }
+    // A voz oficial ElevenLabs é a primeira opção. O Piper local só é
+    // inicializado sob demanda se o Worker estiver indisponível.
+    LaunchedEffect(cloudTtsEngine) {
+        voiceReady = true
+        voiceStatus = "Voz oficial KeuMusic pronta • conexão neural"
     }
 
     fun normalized(value: String): String =
@@ -281,12 +278,8 @@ fun KeuMusicAiConversation(
 
     fun playAnswer(answer: String) {
         conversationScope.launch {
-            if (!voiceReady) {
-                playSystemAnswer(answer)
-                return@launch
-            }
             try {
-                ttsEngine.speak(
+                cloudTtsEngine.speak(
                     text = answer,
                     onStart = {
                         voiceEngine.setOutputActive(true)
@@ -295,17 +288,36 @@ fun KeuMusicAiConversation(
                     onDone = {
                         voiceEngine.setOutputActive(false)
                         onSpeakingChanged(false)
-                    },
-                    onError = { message ->
-                        voiceEngine.setOutputActive(false)
-                        onSpeakingChanged(false)
-                        voiceStatus = "A voz Piper falhou ($message). Verificando alternativa masculina pt-BR."
-                        playSystemAnswer(answer)
+                        voiceStatus = "Keu falou • voz oficial ElevenLabs"
                     },
                 )
-            } catch (error: Exception) {
-                voiceStatus = "A voz Piper falhou. Verificando alternativa masculina pt-BR."
-                playSystemAnswer(answer)
+            } catch (cloudError: Exception) {
+                voiceEngine.setOutputActive(false)
+                onSpeakingChanged(false)
+                voiceStatus = "Voz online indisponível • ativando voz local de segurança."
+                try {
+                    ttsEngine.initialize { voiceStatus = it }
+                    ttsEngine.speak(
+                        text = answer,
+                        onStart = {
+                            voiceEngine.setOutputActive(true)
+                            onSpeakingChanged(true)
+                        },
+                        onDone = {
+                            voiceEngine.setOutputActive(false)
+                            onSpeakingChanged(false)
+                        },
+                        onError = { message ->
+                            voiceEngine.setOutputActive(false)
+                            onSpeakingChanged(false)
+                            voiceStatus = "A voz local falhou ($message). Tentando voz masculina do Android."
+                            playSystemAnswer(answer)
+                        },
+                    )
+                } catch (offlineError: Exception) {
+                    voiceStatus = "Voz local indisponível. Tentando alternativa masculina do Android."
+                    playSystemAnswer(answer)
+                }
             }
         }
     }
@@ -330,10 +342,9 @@ fun KeuMusicAiConversation(
                     "dentro do KeuMusic. Primeiro, quero conhecer você: como posso chamar você? " +
                     "Pode responder falando. Depois, vamos conversar naturalmente, sem precisar tocar em botões nem repetir meu nome."
             addConversationLine("KeuMusic", welcome)
-            // A saudação inicial usa primeiro a voz que já existe no Android.
-            // O Piper continua sendo preparado em segundo plano e só será usado
-            // como reserva se o Android não inicializar uma voz pt-BR.
-            pendingSpeechUseSystemTts = true
+            // A saudação inicial usa a voz oficial ElevenLabs do KeuMusic.
+            // A voz local e o TTS do Android ficam apenas como alternativas.
+            pendingSpeechUseSystemTts = false
             pendingSpeech = welcome
             voiceStatus = "Iniciando as boas-vindas pela voz disponível no celular. A voz própria do Keu será preparada em segundo plano."
         }
@@ -561,8 +572,9 @@ fun KeuMusicAiConversation(
         }
     }
 
-    DisposableEffect(ttsEngine) {
+    DisposableEffect(ttsEngine, cloudTtsEngine) {
         onDispose {
+            cloudTtsEngine.stop()
             ttsEngine.release()
             onSpeakingChanged(false)
         }
