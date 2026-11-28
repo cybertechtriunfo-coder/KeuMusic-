@@ -26,7 +26,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -65,7 +64,8 @@ fun KeuMusicAiConversation(
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
     startWithWelcome: Boolean = false,
-    onVoiceControlAvailable: (Boolean, () -> Unit) -> Unit = { _, _ -> },
+    voiceToggleRequest: Int = 0,
+    onVoiceListeningChanged: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val conversationScope = rememberCoroutineScope()
@@ -208,23 +208,6 @@ fun KeuMusicAiConversation(
         }
     }
 
-    SideEffect {
-        onVoiceControlAvailable(handsFreeEnabled) {
-            if (!permissionGranted) {
-                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            } else {
-                handsFreeEnabled = !handsFreeEnabled
-                if (handsFreeEnabled) {
-                    voiceStatus = "Escuta automática ativada."
-                } else {
-                    waitingForCommand = false
-                    voiceEngine.stop()
-                    voiceStatus = "Escuta automática pausada."
-                }
-            }
-        }
-    }
-
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permissionGranted = granted
         if (granted) {
@@ -243,6 +226,27 @@ fun KeuMusicAiConversation(
         } else {
             voiceStatus = "Solicitando acesso ao microfone para iniciar a conversa por voz."
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    LaunchedEffect(handsFreeEnabled) {
+        onVoiceListeningChanged(handsFreeEnabled)
+    }
+
+    LaunchedEffect(voiceToggleRequest) {
+        if (voiceToggleRequest > 0) {
+            if (!permissionGranted) {
+                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            } else {
+                handsFreeEnabled = !handsFreeEnabled
+                if (handsFreeEnabled) {
+                    voiceStatus = "Escuta automática ativada."
+                } else {
+                    waitingForCommand = false
+                    voiceEngine.stop()
+                    voiceStatus = "Escuta automática pausada."
+                }
+            }
         }
     }
 
