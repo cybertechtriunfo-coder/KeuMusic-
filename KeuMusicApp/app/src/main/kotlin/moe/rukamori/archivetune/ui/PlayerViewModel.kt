@@ -75,6 +75,9 @@ class PlayerViewModel @Inject constructor(
     private val playerConnection get() = connectionHolder.connection.value
     private val audioPlayer get() = playerConnection?.player
 
+    /** True while the dedicated video player exists, including minimized playback. */
+    fun hasActiveVideoPlayback(): Boolean = playerConnection?.service?.activeVideoPlayer != null
+
     fun currentVideoPlayer(videoId: String): ExoPlayer? =
         playerConnection?.service?.activeVideoPlayer
             ?.takeIf { it.currentMediaItem?.mediaId == videoId }
