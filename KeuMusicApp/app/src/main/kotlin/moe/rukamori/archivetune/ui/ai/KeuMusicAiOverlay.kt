@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -46,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +69,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
     val context = LocalContext.current
     var expanded by rememberSaveable { mutableStateOf(false) }
     var dismissed by rememberSaveable { mutableStateOf(false) }
+    var controlsVisible by rememberSaveable { mutableStateOf(false) }
     var showIntro by rememberSaveable { mutableStateOf(false) }
     var aiSpeaking by rememberSaveable { mutableStateOf(false) }
     var voiceStatus by rememberSaveable { mutableStateOf("Preparando a voz e o reconhecimento do Keu...") }
@@ -95,6 +98,13 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
         while (true) {
             videoPlaybackActive = playerViewModel.hasActiveVideoPlayback()
             delay(250)
+        }
+    }
+
+    LaunchedEffect(controlsVisible) {
+        if (controlsVisible) {
+            delay(2_800)
+            controlsVisible = false
         }
     }
 
@@ -192,20 +202,15 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                             MiniControl("×") { dismissed = true; expanded = false }
                         }
                         HologramFace(size = (132f * avatarScale).dp, pulse = pulse, emotion = emotion)
-                        Text(
-                            text = if (voiceListening) "MICROFONE ATIVO • $voiceStatus" else voiceStatus,
-                            color = AiCyan.copy(alpha = 0.95f),
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = if (lastTranscript.isBlank()) "Fale naturalmente com o Keu." else "Você: $lastTranscript",
-                            color = Color.White.copy(alpha = 0.9f),
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        if (controlsVisible) {
+                            Text(
+                                text = voiceStatus,
+                                color = AiCyan.copy(alpha = 0.95f),
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         if (bubbleMessage.isNotBlank()) {
                             Text(
                                 text = bubbleMessage,
@@ -225,21 +230,35 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                         modifier = Modifier
                             .offset { IntOffset(startX.roundToInt(), startY.roundToInt()) }
                             .size(avatarSize)
-                            .pointerInput(maxWidth, maxHeight, avatarSize) {
-                                detectDragGestures(
-                                    onDrag = { change, dragAmount ->
-                                        change.consume()
-                                        avatarX = ((if (avatarX.isNaN()) startX else avatarX) + dragAmount.x)
-                                            .coerceIn(0f, (maxWidthPx - avatarSizePx).coerceAtLeast(0f))
-                                        avatarY = ((if (avatarY.isNaN()) startY else avatarY) + dragAmount.y)
-                                            .coerceIn(0f, (maxHeightPx - avatarSizePx).coerceAtLeast(0f))
-                                    },
-                                )
+                            .pointerInput(maxWidth, maxHeight, avatarSize, avatarScale) {
+                                detectTransformGestures { _, pan, zoom, _ ->
+                                    avatarScale = (avatarScale * zoom).coerceIn(0.65f, 2.1f)
+                                    avatarX = ((if (avatarX.isNaN()) startX else avatarX) + pan.x)
+                                        .coerceIn(0f, (maxWidthPx - avatarSizePx).coerceAtLeast(0f))
+                                    avatarY = ((if (avatarY.isNaN()) startY else avatarY) + pan.y)
+                                        .coerceIn(0f, (maxHeightPx - avatarSizePx).coerceAtLeast(0f))
+                                }
                             }
-                            .clickable { expanded = true },
+                            .pointerInput(Unit) {
+                                androidx.compose.foundation.gestures.detectTapGestures {
+                                    controlsVisible = !controlsVisible
+                                }
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         HologramFace(size = avatarSize, pulse = pulse, emotion = emotion)
+                    }
+
+                    if (controlsVisible) {
+                        Row(
+                            modifier = Modifier.offset {
+                                IntOffset((startX - with(density) { 116.dp.toPx() }).coerceAtLeast(4.dp.toPx(density)).roundToInt(), (startY + avatarSizePx * 0.22f).roundToInt())
+                            },
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            MiniControl("Abrir") { expanded = true; controlsVisible = false }
+                            MiniControl("×") { dismissed = true; controlsVisible = false }
+                        }
                     }
 
                     if (bubbleMessage.isNotBlank()) {
@@ -341,22 +360,13 @@ private fun EmotionGlyph(modifier: Modifier = Modifier, emotion: KeuEmotion, pul
 
 @Composable
 private fun HologramFace(size: Dp, pulse: Float, emotion: KeuEmotion) {
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(Brush.radialGradient(listOf(Color(0xFF164A68), Color(0xFF10233F), Color(0xFF050B18))))
-            .border(1.4.dp, AiCyan.copy(alpha = pulse), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
+    // Transparent canvas: show only Keu's 3D avatar, without a circular/square frame.
+    Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
         AndroidView(
             factory = { context -> KeuHologram3DView(context) },
             update = { view -> view.updateState(emotion == KeuEmotion.SPEAKING, emotion.ordinal, pulse) },
             modifier = Modifier.fillMaxSize(),
         )
-        Canvas(Modifier.fillMaxSize()) {
-            drawCircle(AiCyan.copy(alpha = 0.16f * pulse), radius = minOf(this.size.width, this.size.height) * 0.47f, style = Stroke(width = 1.dp.toPx()))
-        }
     }
 }
 
