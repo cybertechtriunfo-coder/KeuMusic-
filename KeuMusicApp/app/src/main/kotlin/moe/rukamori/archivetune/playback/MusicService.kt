@@ -104,6 +104,7 @@ import moe.rukamori.archivetune.db.entities.Song
 import moe.rukamori.archivetune.di.DownloadCache
 import moe.rukamori.archivetune.di.PlayerCache
 import moe.rukamori.archivetune.extensions.currentMetadata
+import moe.rukamori.archivetune.extensions.metadata
 import moe.rukamori.archivetune.extensions.setOffloadEnabled
 import moe.rukamori.archivetune.lyrics.LyricsHelper
 import moe.rukamori.archivetune.lyrics.LyricsPreloadManager
@@ -786,10 +787,11 @@ class MusicService :
         suppressAutoPlayback = true
         player.repeatMode = REPEAT_MODE_OFF
         player.shuffleModeEnabled = false
-        player.setMediaItems(items, startIndex.coerceIn(items.indices), 0L)
+        val selectedIndex = startIndex.coerceIn(items.indices)
+        player.setMediaItems(items, selectedIndex, 0L)
         player.prepare()
         player.play()
-        currentMediaMetadata.value = null
+        currentMediaMetadata.value = items[selectedIndex].metadata
         refreshPlaybackNotification()
     }
 
@@ -806,7 +808,7 @@ class MusicService :
         player.repeatMode = snapshot.repeatMode
         player.shuffleModeEnabled = snapshot.shuffleEnabled
         player.prepare()
-        currentMediaMetadata.value = snapshot.metadata
+        currentMediaMetadata.value = snapshot.metadata ?: snapshot.items.getOrNull(snapshot.index)?.metadata
         if (snapshot.playWhenReady) player.play() else player.pause()
         refreshPlaybackNotification()
         return true
