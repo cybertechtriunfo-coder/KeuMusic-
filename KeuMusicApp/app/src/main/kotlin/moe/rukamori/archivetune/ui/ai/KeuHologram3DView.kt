@@ -116,7 +116,7 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
         val headTurn = sin(seconds * 0.72f) * 3.5f + gazeX * 10f
         val breathing = sin(seconds * 1.65f) * 0.018f
         val blinkPhase = seconds % 4.1f
-        val blinking = blinkPhase in 3.82f..3.94f
+        val blinking = blinkPhase in 3.82f..3.94f || touchReaction == 4
         val eyeHeight = if (blinking) 0.008f else 0.042f
         // Speech-shaped movement: a slower, irregular syllabic envelope rather than a constant buzz.
         // The envelope is enabled only by the real TTS speaking callbacks.
@@ -124,6 +124,7 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
         val mouthOpen = when {
             speaking -> 0.018f + 0.082f * syllableWave
             touchReaction == 3 -> 0.052f
+            touchReaction == 2 -> 0.018f
             else -> 0.012f
         }
 
@@ -149,8 +150,9 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
         drawHeadSphere(0.27f, 0.98f, -0.015f, 0.17f, 0.10f, 0.19f, 0.018f, 0.065f, 0.12f, 1f, headTurn)
 
         // Brow, eyes, nose and mouth remain attached to the rotating head.
-        drawHeadSphere(-0.19f, 0.55f, 0.402f, 0.145f, 0.035f, 0.035f, 0.018f, 0.075f, 0.13f, 1f, headTurn)
-        drawHeadSphere(0.19f, 0.55f, 0.402f, 0.145f, 0.035f, 0.035f, 0.018f, 0.075f, 0.13f, 1f, headTurn)
+        val browY = if (touchReaction == 1) 0.59f else 0.55f
+        drawHeadSphere(-0.19f, browY, 0.402f, 0.145f, 0.035f, 0.035f, 0.018f, 0.075f, 0.13f, 1f, headTurn)
+        drawHeadSphere(0.19f, browY, 0.402f, 0.145f, 0.035f, 0.035f, 0.018f, 0.075f, 0.13f, 1f, headTurn)
         val eyeColor = when (emotion) {
             2 -> floatArrayOf(0.62f, 0.43f, 1f)
             1 -> floatArrayOf(0.22f, 0.96f, 1f)
@@ -160,7 +162,11 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
         // A subtle gaze drift makes it clear where Keu is looking instead of two solid blue lights.
         val eyeGazeX = sin(seconds * 0.43f) * 0.006f + gazeX * 0.040f
         val eyeGazeY = sin(seconds * 0.31f + 0.8f) * 0.003f - gazeY * 0.022f
-        val scleraHeight = if (blinking) 0.008f else 0.052f
+        val scleraHeight = when {
+            blinking -> 0.008f
+            touchReaction == 2 -> 0.040f
+            else -> 0.052f
+        }
         drawHeadSphere(-0.19f, 0.43f, 0.424f, 0.112f, scleraHeight, 0.045f, 0.70f, 0.86f, 0.91f, 1f, headTurn)
         drawHeadSphere(0.19f, 0.43f, 0.424f, 0.112f, scleraHeight, 0.045f, 0.70f, 0.86f, 0.91f, 1f, headTurn)
         if (!blinking) {
