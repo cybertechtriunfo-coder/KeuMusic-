@@ -91,6 +91,8 @@ fun KeuMusicAiConversation(
     }
     var waitingForCommand by rememberSaveable { mutableStateOf(false) }
     var onboardingNamePending by rememberSaveable { mutableStateOf(false) }
+    var lastHandledTranscript by remember { mutableStateOf("") }
+    var lastHandledTranscriptAt by remember { mutableStateOf(0L) }
     val voiceEngine = remember(context) { KeuOfflineSpeechEngine(context) }
     val ttsEngine = remember(context) { KeuOfflineTtsEngine(context) }
     val cloudTtsEngine = remember(context) { KeuElevenLabsTtsEngine(context) }
@@ -505,10 +507,16 @@ fun KeuMusicAiConversation(
     }
 
     fun handleTranscript(transcript: String) {
-        if (transcript.isBlank()) {
-
-            return
-        }
+        if (transcript.isBlank()) return
+        // Whisper can occasionally emit the same completed utterance twice.
+        // Ignore exact duplicates in a short window, without blocking a later repeat.
+        val transcriptKey = normalized(transcript)
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (transcriptKey.isNotBlank() && transcriptKey == lastHandledTranscript &&
+            now - lastHandledTranscriptAt < 2_800L
+        ) return
+        lastHandledTranscript = transcriptKey
+        lastHandledTranscriptAt = now
         addConversationLine("Você", transcript)
         if (onboardingNamePending) {
             val candidate = transcript.trim()
