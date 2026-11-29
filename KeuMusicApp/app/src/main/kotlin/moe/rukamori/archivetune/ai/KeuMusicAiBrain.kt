@@ -111,7 +111,6 @@ object KeuMusicAiBrain {
         }
 
         val failures = mutableListOf<String>()
-        var lastError: Exception? = null
         try {
         withTimeout(18_000L) {
         // Always try the KeuMusic central brain first. The Worker keeps provider
@@ -125,6 +124,8 @@ object KeuMusicAiBrain {
                 KeuAiTraceStore.record(context, KeuAiRoute.CENTRAL_BRAIN, System.currentTimeMillis() - requestStartedAt, true)
                 return@withTimeout centralAnswer
             }
+        } catch (error: TimeoutCancellationException) {
+            failures += "KeuMusic IA central: tempo limite atingido"
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -170,7 +171,6 @@ object KeuMusicAiBrain {
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                lastError = error
                 failures += "${candidate.provider.name}: ${error.message.orEmpty().take(100)}"
                 val status = (error as? AiServiceException)?.statusCode
                 val pauseMillis = when {
@@ -184,7 +184,6 @@ object KeuMusicAiBrain {
             }
         }
 
-        val summary = failures.take(3).joinToString("; ")
         KeuAiTraceStore.record(context, KeuAiRoute.LOCAL_OFFLINE_FALLBACK, System.currentTimeMillis() - requestStartedAt, true)
         return@withTimeout offlineReply(question)
         }
