@@ -100,6 +100,7 @@ fun KeuMusicAiConversation(
     var lastHandledTranscriptAt by remember { mutableStateOf(0L) }
     val voiceEngine = remember(context) { KeuOfflineSpeechEngine(context) }
     val cloudTtsEngine = remember(context) { KeuElevenLabsTtsEngine(context) }
+    val offlineTtsEngine = remember(context) { KeuOfflineTtsEngine(context) }
 
     // Android TTS is permitted only when a masculine pt-BR voice is positively
     // identified. Otherwise the greeting waits for the dedicated Piper Cadu voice;
@@ -351,10 +352,28 @@ fun KeuMusicAiConversation(
                 onDone()
                 throw cancelled
             } catch (error: Exception) {
-                onDone()
                 val detail = error.message.orEmpty().take(110)
-                voiceStatus = "Falha na voz oficial: ${detail.ifBlank { "serviço indisponível" }}"
-                onAssistantMessageChanged("Não consegui reproduzir minha voz agora. A resposta ficou registrada na conversa.")
+                voiceStatus = "Voz online indisponível (${detail.ifBlank { "serviço indisponível" }}). Preparando a voz masculina offline..."
+                try {
+                    offlineTtsEngine.initialize { status -> voiceStatus = status }
+                    offlineTtsEngine.speak(
+                        text = answer,
+                        onStart = onStart,
+                        onDone = {
+                            onDone()
+                            voiceStatus = "Keu respondeu com a voz masculina offline pt-BR."
+                        },
+                        onError = { fallbackError ->
+                            onDone()
+                            voiceStatus = "Falha também na voz offline: ${fallbackError.take(120)}"
+                            onAssistantMessageChanged("Não consegui reproduzir o áudio. A resposta continua disponível em texto.")
+                        },
+                    )
+                } catch (fallbackError: Exception) {
+                    onDone()
+                    voiceStatus = "Voz online e offline indisponíveis: ${fallbackError.message.orEmpty().take(120)}"
+                    onAssistantMessageChanged("Não consegui reproduzir o áudio. A resposta continua disponível em texto.")
+                }
             }
         }
     }
@@ -698,9 +717,10 @@ fun KeuMusicAiConversation(
         }
     }
 
-    DisposableEffect(cloudTtsEngine) {
+    DisposableEffect(cloudTtsEngine, offlineTtsEngine) {
         onDispose {
             cloudTtsEngine.stop()
+            offlineTtsEngine.release()
             onSpeakingChanged(false)
         }
     }
