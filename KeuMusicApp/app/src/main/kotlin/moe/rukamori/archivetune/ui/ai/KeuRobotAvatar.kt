@@ -55,8 +55,14 @@ internal fun KeuRobotAvatar(size: Dp, speaking: Boolean, listening: Boolean, emo
         Canvas(Modifier.fillMaxSize()) {
             val w = this.size.width
             val h = this.size.height
-            val beaconAlpha = if (listening) pulse else 0.12f
-            drawCircle(Color(0xFFFFA43A).copy(alpha = beaconAlpha), radius = w * 0.105f, center = Offset(w * 0.5f, h * 0.105f), style = Stroke(width = w * 0.018f))
+            val beaconCenter = Offset(w * 0.5f, h * 0.105f)
+            if (listening) {
+                drawCircle(Color(0xFFFFA43A).copy(alpha = 0.20f + 0.28f * pulse), radius = w * 0.105f, center = beaconCenter)
+                drawCircle(Color(0xFFFFB34D).copy(alpha = pulse), radius = w * 0.105f, center = beaconCenter, style = Stroke(width = w * 0.018f))
+            } else {
+                // Dim the orange beacon while idle; it lights up only while listening.
+                drawCircle(Color(0xFF281A10).copy(alpha = 0.72f), radius = w * 0.075f, center = beaconCenter)
+            }
             if (speaking) {
                 val mouthWidth = w * 0.30f
                 val mouthHeight = h * (0.065f + 0.045f * mouth)
