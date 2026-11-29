@@ -50,7 +50,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -261,7 +260,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                         }
                         if (bubbleMessage.isNotBlank()) {
                             Text(
-                                text = bubbleMessage,
+                                text = "${when (emotion) { KeuEmotion.HAPPY -> "😊"; KeuEmotion.THINKING -> "🤔"; KeuEmotion.LISTENING -> "👂"; KeuEmotion.SPEAKING -> "💬"; else -> "💙" }} $bubbleMessage",
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(Color(0xB51A4260))
@@ -332,7 +331,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                                 .padding(horizontal = 11.dp, vertical = 8.dp),
                         ) {
                             Text(
-                                bubbleMessage,
+                                "${when (emotion) { KeuEmotion.HAPPY -> "😊"; KeuEmotion.THINKING -> "🤔"; KeuEmotion.LISTENING -> "👂"; KeuEmotion.SPEAKING -> "💬"; else -> "💙" }} $bubbleMessage",
                                 color = Color.White,
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 3,
@@ -422,11 +421,17 @@ private fun HologramFace(
     touchReaction: Int,
     onTouch: (Offset, Float, Float, Boolean) -> Unit,
 ) {
-    // Transparent canvas: show only Keu's 3D avatar, without a circular/square frame.
+    // Use the user's supplied silver robot head as Keu's permanent face.
+    // Preserve tap/double-tap reactions and the existing draggable/zoomable host.
     Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
-        AndroidView(
-            factory = { context -> KeuHologram3DView(context) },
-            update = { view -> view.updateState(emotion == KeuEmotion.SPEAKING, emotion.ordinal, pulse, gazeX, gazeY, touchReaction) },
+        KeuRobotAvatar(
+            size = size,
+            speaking = emotion == KeuEmotion.SPEAKING,
+            listening = emotion == KeuEmotion.LISTENING,
+            emotion = emotion.ordinal,
+            pulse = pulse,
+        )
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(size) {
