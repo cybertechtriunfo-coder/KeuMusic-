@@ -28,6 +28,7 @@ class AiServiceException(
 ) : Exception(message, cause)
 
 object AiTextService {
+    private const val KeuCentralChatEndpoint = "https://keumusic-ia-voice-v2.cybertriunfo.workers.dev/v1/chat"
     private const val OpenAiEndpoint = "https://api.openai.com/v1/chat/completions"
     private const val OpenAiModelsEndpoint = "https://api.openai.com/v1/models"
     private const val GeminiBaseEndpoint = "https://generativelanguage.googleapis.com/v1beta"
@@ -49,6 +50,41 @@ object AiTextService {
                 }
             }
         }
+
+    /**
+     * KeuMusic's server-side brain. No provider key is stored in the APK;
+     * the Cloudflare Worker owns the Workers AI binding and provider credentials.
+     */
+    suspend fun completeCentral(
+        question: String,
+        recentHistory: List<String> = emptyList(),
+    ): String {
+        val body = JSONObject()
+            .put("message", question.trim().take(2_000))
+            .put("history", JSONArray().also { array ->
+                recentHistory.takeLast(8).forEach { line -> array.put(line.take(500)) }
+            })
+            .put("language", "pt-BR")
+            .put("client", "KeuMusic Android")
+            .toString()
+        val response = client.post(KeuCentralChatEndpoint) {
+            contentType(ContentType.Application.Json)
+            header("Accept", "application/json")
+            setBody(body)
+        }
+        val raw = response.bodyAsText()
+        if (response.status.value !in 200..299) {
+            throw apiException(response.status.value, raw)
+        }
+        val json = JSONObject(raw)
+        val answer = json.optString("answer").ifBlank {
+            json.optString("response").ifBlank { json.optString("text") }
+        }.ifBlank {
+            json.optJSONObject("result")?.optString("answer").orEmpty()
+        }.trim()
+        if (answer.isBlank()) throw AiServiceException("A IA central retornou uma resposta vazia.")
+        return answer
+    }
 
     suspend fun test(config: AiServiceConfig) {
         val response =
