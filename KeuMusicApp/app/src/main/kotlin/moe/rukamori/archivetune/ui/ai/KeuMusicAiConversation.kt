@@ -4,6 +4,9 @@
 package moe.rukamori.archivetune.ui.ai
 
 import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
@@ -46,7 +49,8 @@ import kotlinx.coroutines.launch
 import java.text.Normalizer
 import java.util.Locale
 import moe.rukamori.archivetune.ai.KeuMusicAiBrain
-import moe.rukamori.archivetune.ui.ai.engine.KeuOfflineSpeechEngine
+import moe.rukamori.archivetune.ui.ai.engine.KeuMusicAiVoiceService
+import moe.rukamori.archivetune.ui.ai.engine.KeuOfflineTtsEngine
 import moe.rukamori.archivetune.ui.ai.engine.KeuElevenLabsTtsEngine
 
 private data class KeuMusicAiLine(val author: String, val message: String)
@@ -70,11 +74,13 @@ fun KeuMusicAiConversation(
     voiceToggleRequest: Int = 0,
     onVoiceListeningChanged: (Boolean) -> Unit = {},
     onNavigate: (String) -> Unit = {},
+    onWelcomeSpoken: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val conversationScope = rememberCoroutineScope()
     var isThinking by remember { mutableStateOf(false) }
     var speechJob by remember { mutableStateOf<Job?>(null) }
+    val latestVoiceMuted by rememberUpdatedState(voiceMuted)
     var input by rememberSaveable { mutableStateOf("") }
     var voiceReady by remember { mutableStateOf(false) }
     var systemTts by remember { mutableStateOf<TextToSpeech?>(null) }
@@ -98,8 +104,29 @@ fun KeuMusicAiConversation(
     var onboardingNamePending by rememberSaveable { mutableStateOf(false) }
     var lastHandledTranscript by remember { mutableStateOf("") }
     var lastHandledTranscriptAt by remember { mutableStateOf(0L) }
-    val voiceEngine = remember(context) { KeuOfflineSpeechEngine(context) }
     val cloudTtsEngine = remember(context) { KeuElevenLabsTtsEngine(context) }
+    val offlineTtsEngine = remember(context) { KeuOfflineTtsEngine(context) }
+
+    fun setVoiceOutputActive(active: Boolean) {
+        context.getSharedPreferences("keumusic_ai_runtime", android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("voice_output_active", active).apply()
+        context.sendBroadcast(
+            Intent(KeuMusicAiVoiceService.ACTION_OUTPUT_ACTIVE)
+                .setPackage(context.packageName)
+                .putExtra(KeuMusicAiVoiceService.EXTRA_OUTPUT_ACTIVE, active),
+        )
+    }
+
+    fun stopVoiceService() {
+        context.getSharedPreferences("keumusic_ai_runtime", android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("voice_output_active", false).apply()
+        // stopService() is allowed for an already-running service even when the
+        // activity is no longer foreground; startService(ACTION_STOP) can be rejected
+        // by Android background-execution limits and the old runCatching hid that failure.
+        context.stopService(
+            Intent(context, KeuMusicAiVoiceService::class.java),
+        )
+    }
 
     // Android TTS is permitted only when a masculine pt-BR voice is positively
     // identified. Otherwise the greeting waits for the dedicated Piper Cadu voice;
@@ -247,9 +274,15 @@ fun KeuMusicAiConversation(
 
     LaunchedEffect(voiceMuted) {
         if (voiceMuted) {
+            // Double-tap is a hard mute: cancel pending and active speech on every engine.
+            pendingSpeech = null
+            pendingSpeechUseSystemTts = false
             speechJob?.cancel()
+            speechJob = null
             cloudTtsEngine.stop()
-            voiceEngine.setOutputActive(false)
+            systemTts?.stop()
+            offlineTtsEngine.stop()
+            setVoiceOutputActive(false)
             onSpeakingChanged(false)
         }
     }
@@ -264,7 +297,7 @@ fun KeuMusicAiConversation(
                     voiceStatus = "Escuta automática ativada."
                 } else {
                     waitingForCommand = false
-                    voiceEngine.stop()
+                    stopVoiceService()
                     voiceStatus = "Escuta automática pausada."
                 }
             }
@@ -285,24 +318,25 @@ fun KeuMusicAiConversation(
             .trim()
 
     fun playSystemAnswer(answer: String) {
+        if (latestVoiceMuted) return
         val engine = systemTts
         if (engine == null || !systemTtsReady) {
-            voiceEngine.setOutputActive(false)
+            setVoiceOutputActive(false)
             onSpeakingChanged(false)
             voiceStatus = "Não há voz masculina pt-BR disponível. Instale uma voz masculina brasileira no mecanismo de voz do Android."
             return
         }
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {
-                voiceEngine.setOutputActive(true)
+                setVoiceOutputActive(true)
                 onSpeakingChanged(true)
             }
             override fun onDone(utteranceId: String?) {
-                voiceEngine.setOutputActive(false)
+                setVoiceOutputActive(false)
                 onSpeakingChanged(false)
             }
             override fun onError(utteranceId: String?) {
-                voiceEngine.setOutputActive(false)
+                setVoiceOutputActive(false)
                 onSpeakingChanged(false)
                 voiceStatus = "O mecanismo de voz do Android não conseguiu falar."
             }
@@ -314,30 +348,32 @@ fun KeuMusicAiConversation(
             "keu-${System.currentTimeMillis()}",
         )
         if (result == TextToSpeech.ERROR) {
-            voiceEngine.setOutputActive(false)
+            setVoiceOutputActive(false)
             onSpeakingChanged(false)
             voiceStatus = "Falha ao iniciar a voz do Android."
         }
     }
 
     fun playAnswer(answer: String) {
+        if (latestVoiceMuted) return
         speechJob?.cancel()
         speechJob = conversationScope.launch {
+            if (latestVoiceMuted) return@launch
             // Every spoken response uses the exact official ElevenLabs voice.
-            // The bundled Piper voice is reserved for offline accessibility tests,
+            // The bundled Piper voice is reserved for explicit offline accessibility,
             // never as an automatic substitute that changes Keu's identity.
             val onStart = {
-                voiceEngine.setOutputActive(true)
+                setVoiceOutputActive(true)
                 onSpeakingChanged(true)
             }
             val onDone = {
-                voiceEngine.setOutputActive(false)
+                setVoiceOutputActive(false)
                 onSpeakingChanged(false)
             }
             cloudTtsEngine.stop()
             // Suppress microphone capture during ElevenLabs synthesis as well as playback;
             // otherwise the recognizer can mistake the assistant's own voice for a new command.
-            voiceEngine.setOutputActive(true)
+            setVoiceOutputActive(true)
             try {
                 cloudTtsEngine.speak(
                     text = answer,
@@ -345,23 +381,32 @@ fun KeuMusicAiConversation(
                     onDone = {
                         onDone()
                         voiceStatus = "Keu falou • voz oficial ElevenLabs"
+                        // Only acknowledge the first-run greeting after ElevenLabs has
+                        // actually completed playback. A network failure must not consume it.
+                        if (answer.startsWith("Olá! Eu sou o KeuMusic") && !latestVoiceMuted) onWelcomeSpoken()
                     },
                 )
             } catch (cancelled: CancellationException) {
                 onDone()
                 throw cancelled
             } catch (error: Exception) {
-                onDone()
+                if (latestVoiceMuted) {
+                    onDone()
+                    return@launch
+                }
                 val detail = error.message.orEmpty().take(110)
-                voiceStatus = "Falha na voz oficial: ${detail.ifBlank { "serviço indisponível" }}"
-                onAssistantMessageChanged("Não consegui reproduzir minha voz agora. A resposta ficou registrada na conversa.")
+                // Never replace the official KeuMusic voice automatically. If ElevenLabs
+                // is unavailable, keep the answer visible and wait for the official voice.
+                onDone()
+                voiceStatus = "Voz oficial indisponível (${detail.ifBlank { "serviço indisponível" }}). A resposta ficou disponível em texto."
+                onAssistantMessageChanged("Não consegui reproduzir o áudio agora. A resposta continua disponível em texto.")
             }
         }
     }
     fun speak(answer: String) {
         onAssistantMessageChanged(answer)
         addConversationLine("KeuMusic", answer)
-        if (voiceMuted) {
+        if (latestVoiceMuted) {
             voiceStatus = "Voz silenciada no holograma. Toque duas vezes no rosto para reativar."
         } else if (voiceReady || systemTtsReady) {
             playAnswer(answer)
@@ -540,10 +585,20 @@ fun KeuMusicAiConversation(
                 command.startsWith("encontra ") || command.startsWith("quero escutar ") ||
                 command.startsWith("coloca pra tocar ") || command.startsWith("bota pra tocar ") ||
                 command.startsWith("toca pra mim ") || command.startsWith("toca ai ") -> {
-                val query = command
-                    .replace(Regex("^(coloca pra tocar|bota pra tocar|toca pra mim|toca ai|bota|toca|tocar|quero tocar|toque|coloca|reproduz|procura|procure|busca|encontra|quero ouvir|quero escutar)\\s+"), "")
-                    .replace(Regex("^(pra mim|para mim|a musica|uma musica|musica|o album|album|a faixa|faixa)\\s+"), "")
+                // Detect with the normalized command, but search with the original
+                // spoken wording so accents, titles and artist names are preserved.
+                val query = rawCommand.trim()
+                    .replace(
+                        Regex("(?i)^(coloca\\s+pra\\s+tocar|bota\\s+pra\\s+tocar|toca\\s+pra\\s+mim|toca\\s+ai|bota|toca|tocar|quero\\s+tocar|toque|coloca|reproduz|procura|procure|busca|encontra|quero\\s+ouvir|quero\\s+escutar)\\s+"),
+                        "",
+                    )
+                    .replace(
+                        Regex("(?i)^(pra\\s+mim|para\\s+mim|a\\s+m[uú]sica|uma\\s+m[uú]sica|m[uú]sica|o\\s+[aá]lbum|[aá]lbum|a\\s+faixa|faixa)\\s+"),
+                        "",
+                    )
                     .trim()
+                    .removeSurrounding("\"")
+                    .removeSurrounding("'")
                 if (query.isNotBlank()) {
                     onVoiceSearch(query)
                     showMusicAction("Procurando $query. 🎵")
@@ -677,10 +732,38 @@ fun KeuMusicAiConversation(
         onTranscriptChanged(text)
         handleTranscript(text)
     }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(receiverContext: android.content.Context?, intent: Intent?) {
+                val text = intent?.getStringExtra(KeuMusicAiVoiceService.EXTRA_TEXT).orEmpty()
+                when (intent?.action) {
+                    KeuMusicAiVoiceService.ACTION_STATUS -> if (text.isNotBlank()) voiceStatus = text
+                    KeuMusicAiVoiceService.ACTION_TRANSCRIPT -> if (text.isNotBlank()) latestTranscriptHandler(text)
+                }
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(KeuMusicAiVoiceService.ACTION_STATUS)
+            addAction(KeuMusicAiVoiceService.ACTION_TRANSCRIPT)
+        }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+    }
+
     val latestStatusHandler by rememberUpdatedState<(String) -> Unit> { onStatusChanged(it) }
     LaunchedEffect(voiceStatus) { latestStatusHandler(voiceStatus) }
 
-    LaunchedEffect(voiceReady, systemTtsReady, systemTtsInitFinished, pendingSpeech, pendingSpeechUseSystemTts) {
+    LaunchedEffect(voiceReady, systemTtsReady, systemTtsInitFinished, pendingSpeech, pendingSpeechUseSystemTts, voiceMuted) {
+        if (voiceMuted) {
+            pendingSpeech = null
+            pendingSpeechUseSystemTts = false
+            return@LaunchedEffect
+        }
         val queued = pendingSpeech
         val canSpeakQueued = if (pendingSpeechUseSystemTts) {
             systemTtsReady || (systemTtsInitFinished && voiceReady)
@@ -698,36 +781,31 @@ fun KeuMusicAiConversation(
         }
     }
 
-    DisposableEffect(cloudTtsEngine) {
+    DisposableEffect(cloudTtsEngine, offlineTtsEngine) {
         onDispose {
             cloudTtsEngine.stop()
+            offlineTtsEngine.release()
             onSpeakingChanged(false)
         }
     }
 
-    DisposableEffect(voiceEngine) {
-        onDispose {
-            voiceEngine.release()
-            onSpeakingChanged(false)
-        }
-    }
-
-    LaunchedEffect(handsFreeEnabled, permissionGranted, voiceReady, systemTtsReady, voiceEngine) {
-        // The Android pt-BR voice is a real startup fallback. Do not make listening
-        // depend on the optional Piper download: if Piper is delayed or unavailable,
-        // Keu must still hear the user and answer through Android TTS.
-        if (handsFreeEnabled && permissionGranted && (voiceReady || systemTtsReady)) {
-            voiceEngine.start(
-                status = { voiceStatus = it },
-                transcript = { latestTranscriptHandler(it) },
-            )
-        } else {
-            voiceEngine.stop()
-            if (handsFreeEnabled && permissionGranted) {
-                voiceStatus = "Preparando uma voz de segurança pt-BR para iniciar a conversa."
+    LaunchedEffect(handsFreeEnabled, permissionGranted) {
+        if (handsFreeEnabled && permissionGranted) {
+            try {
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, KeuMusicAiVoiceService::class.java)
+                        .setAction(KeuMusicAiVoiceService.ACTION_START),
+                )
+                voiceStatus = "Serviço de voz ativo • reconhecimento offline em português."
+            } catch (error: Exception) {
+                voiceStatus = "Não consegui iniciar a escuta em segundo plano: ${error.message.orEmpty().take(100)}"
             }
+        } else {
+            stopVoiceService()
         }
     }
+
 
     Column(
         modifier = Modifier
@@ -804,7 +882,19 @@ fun KeuMusicAiConversation(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Button(
-                onClick = { memoryEnabled = !memoryEnabled },
+                onClick = {
+                    val nextEnabled = !memoryEnabled
+                    context.getSharedPreferences("keumusic_ai_private_memory", android.content.Context.MODE_PRIVATE)
+                        .edit()
+                        .putBoolean("memory_enabled", nextEnabled)
+                        .apply()
+                    memoryEnabled = nextEnabled
+                    voiceStatus = if (nextEnabled) {
+                        "Memória local ativada. Só vou guardar informações quando você pedir."
+                    } else {
+                        "Memória local desativada. Não vou guardar novas informações."
+                    }
+                },
                 modifier = Modifier.weight(1f),
             ) {
                 Text(if (memoryEnabled) "Memória: ligada" else "Memória: desligada")
@@ -817,7 +907,7 @@ fun KeuMusicAiConversation(
                         if (handsFreeEnabled) voiceStatus = "Escuta automática ativada."
                         else {
                             waitingForCommand = false
-                            voiceEngine.stop()
+                            stopVoiceService()
                             voiceStatus = "Escuta automática pausada."
                         }
                     }

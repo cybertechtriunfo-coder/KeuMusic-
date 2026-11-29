@@ -4,7 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - keumusic-audio-engine
+      - feat/openjarvis-local-first-adaptation-20261129
+  pull_request:
+    branches:
+      - feat/keumusic-hologram-companion-20261128
 
 jobs:
   build:
@@ -31,7 +34,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
       - name: Compilar KeuMusic Release ARM64
         working-directory: KeuMusicApp
-        run: ./gradlew :app:assembleGmsMobileArm64Release
+        run: ./gradlew --no-daemon --no-configuration-cache :app:assembleGmsMobileArm64Release
       - name: Guardar APK
         uses: actions/upload-artifact@v4
         with:
