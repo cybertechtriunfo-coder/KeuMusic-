@@ -19,13 +19,8 @@ import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import androidx.core.content.ContextCompat
-import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
-import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
-import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.ArrayDeque
 import kotlin.math.sqrt
 
@@ -37,10 +32,7 @@ class KeuOfflineSpeechEngine(private val context: Context) {
     companion object {
         private const val SAMPLE_RATE = 16_000
         private const val FRAME_SAMPLES = 1_600 // 100 ms
-        private const val MODEL_URL =
-            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.tar.bz2"
         private const val MODEL_DIR = "keumusic-voice/whisper-tiny"
-        private const val MIN_MODEL_BYTES = 1_000_000L
         private val modelPreparationLock = Any()
     }
 
