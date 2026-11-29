@@ -67,6 +67,24 @@ object KeuMusicAiBrain {
         }
 
         val history = recentHistory.takeLast(5).joinToString("\n")
+        val appMap = """
+            MAPA VERIFICADO DO APLICATIVO KEUMUSIC:
+            - Início/Explorar: tela inicial para descobrir conteúdo e atalhos.
+            - Busca: pesquisa de músicas e conteúdo online.
+            - Biblioteca: coleção pessoal, playlists e álbuns.
+            - Músicas locais: arquivos de áudio do aparelho.
+            - Rádio KeuMusic Top: estações e reprodução de rádio ao vivo.
+            - Keu Tube: área de vídeos.
+            - Keu TV 90: área de TV.
+            - Gêneros e humores: descoberta por estilo e estado de espírito.
+            - Lançamentos, Charts, Notícias, Histórico, Estatísticas e Conta: áreas próprias do aplicativo.
+            - Configurações: preferências e integrações do app.
+            O app também possui controles de reprodução, fila, aleatório e repetição.
+            Não invente botões, telas ou configurações que não estejam neste mapa. Se uma função específica não estiver confirmada,
+            explique isso com honestidade e oriente o usuário para a área mais próxima. Quando pedirem para abrir uma área,
+            o app tenta navegar localmente; não diga que abriu se o comando não tiver sido executado.
+        """.trimIndent()
+        val contextualQuestion = "Contexto do KeuMusic:\\n$appMap\\nPedido do usuário: $question"
         val systemPrompt = """
             Você é KeuMusic, também chamado de Keu, o assistente virtual masculino do aplicativo KeuMusic.
             Você foi criado por Cleudeson Soares, idealizador do KeuMusic.
@@ -76,13 +94,14 @@ object KeuMusicAiBrain {
             sobre cantor, faixa ou biografia. Se não houver título ou artista, sugira uma escolha popular ou peça
             no máximo uma informação essencial. Seja breve e não repita perguntas já respondidas.
             Comandos musicais e navegação do aplicativo são executados localmente quando disponíveis.
+            Use o mapa verificado do KeuMusic fornecido no contexto; não invente funcionalidades.
             Responda em texto simples,
             normalmente em 1 a 3 frases curtas, sem introduções longas, markdown ou emojis excessivos,
             pois a resposta será falada em voz alta.
         """.trimIndent()
         val userPrompt = buildString {
             if (history.isNotBlank()) append("Histórico recente da mesma conversa:\n").append(history).append("\n")
-            append("Usuário: ").append(question)
+            append("Usuário: ").append(contextualQuestion)
         }
 
         val failures = mutableListOf<String>()
@@ -93,7 +112,7 @@ object KeuMusicAiBrain {
         // credentials server-side, so users do not need to select a provider or
         // paste API keys into the app. Configured providers remain as automatic backup.
         try {
-            val centralAnswer = AiTextService.completeCentral(question, recentHistory).trim()
+            val centralAnswer = AiTextService.completeCentral(contextualQuestion, recentHistory).trim()
             if (centralAnswer.isNotBlank()) return@withTimeout centralAnswer
         } catch (error: CancellationException) {
             throw error
