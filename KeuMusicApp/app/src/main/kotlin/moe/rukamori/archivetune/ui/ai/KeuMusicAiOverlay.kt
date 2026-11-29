@@ -15,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -272,8 +273,8 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                                     avatarY = ((if (avatarY.isNaN()) startY else avatarY) + pan.y)
                                         .coerceIn(0f, (maxHeightPx - avatarSizePx).coerceAtLeast(0f))
                                     val center = androidx.compose.ui.geometry.Offset(
-                                        centroid.x.coerceIn(0f, size.width),
-                                        centroid.y.coerceIn(0f, size.height),
+                                        centroid.x.coerceIn(0f, size.width.toFloat()),
+                                        centroid.y.coerceIn(0f, size.height.toFloat()),
                                     )
                                     gazeX = (center.x / size.width.coerceAtLeast(1) * 2f - 1f).coerceIn(-1f, 1f)
                                     gazeY = (center.y / size.height.coerceAtLeast(1) * 2f - 1f).coerceIn(-1f, 1f)
@@ -422,7 +423,7 @@ private fun HologramFace(
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(size) {
-                    androidx.compose.foundation.gestures.detectTapGestures(
+                    detectTapGestures(
                         onTap = { onTouch(it, this.size.width.toFloat(), this.size.height.toFloat(), false) },
                         onDoubleTap = { onTouch(it, this.size.width.toFloat(), this.size.height.toFloat(), true) },
                     )
