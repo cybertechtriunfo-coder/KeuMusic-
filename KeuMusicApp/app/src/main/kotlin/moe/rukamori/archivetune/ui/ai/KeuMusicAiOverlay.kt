@@ -173,7 +173,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
 
         if (!dismissed && !videoPlaybackActive) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val avatarSize = (76f * avatarScale).dp
+                val avatarSize = (96f * avatarScale).dp
                 val density = androidx.compose.ui.platform.LocalDensity.current
                 val maxWidthPx = with(density) { maxWidth.toPx() }
                 val maxHeightPx = with(density) { maxHeight.toPx() }
@@ -227,7 +227,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                             MiniControl("×") { dismissed = true; expanded = false }
                         }
                         HologramFace(
-                            size = (132f * avatarScale).dp,
+                            size = (154f * avatarScale).dp,
                             pulse = pulse,
                             emotion = emotion,
                             gazeX = gazeX,
@@ -332,7 +332,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                    } else {
+                    } else if (emotion == KeuEmotion.HAPPY || emotion == KeuEmotion.THINKING) {
                         EmotionGlyph(
                             modifier = Modifier.offset {
                                 IntOffset(
