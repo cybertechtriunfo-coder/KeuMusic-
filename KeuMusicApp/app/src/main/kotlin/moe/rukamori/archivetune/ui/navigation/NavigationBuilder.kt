@@ -76,8 +76,17 @@ fun NavGraphBuilder.navigationBuilder(
             headerScrollConnection = searchScrollConnection,
         )
     }
-    composable("radio_keumusic_top") {
-        RadioTopScreen(navController)
+    composable(
+        route = "radio_keumusic_top?autoplay={autoplay}",
+        arguments = listOf(navArgument("autoplay") {
+            type = NavType.BoolType
+            defaultValue = false
+        }),
+    ) { entry ->
+        RadioTopScreen(
+            navController = navController,
+            autoPlayFirstStation = entry.arguments?.getBoolean("autoplay") == true,
+        )
     }
     composable("keutub") {
         moe.rukamori.archivetune.ui.screens.search.KeuTubScreen(navController)
