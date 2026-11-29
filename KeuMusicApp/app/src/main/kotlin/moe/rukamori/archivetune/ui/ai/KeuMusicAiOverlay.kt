@@ -5,6 +5,8 @@
  */
 package moe.rukamori.archivetune.ui.ai
 
+import android.net.Uri
+import androidx.navigation.NavHostController
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -65,7 +67,7 @@ private val AiPurple = Color(0xFF9B72FF)
 private val AiPanel = Color(0xF20A1428)
 
 @Composable
-fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
+fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel, navController: NavHostController) {
     val context = LocalContext.current
     var expanded by rememberSaveable { mutableStateOf(false) }
     var dismissed by rememberSaveable { mutableStateOf(false) }
@@ -81,6 +83,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
     var avatarScale by rememberSaveable { mutableFloatStateOf(1f) }
     var videoPlaybackActive by remember { mutableStateOf(false) }
     var voiceListening by rememberSaveable { mutableStateOf(false) }
+    var voiceMuted by rememberSaveable { mutableStateOf(false) }
     var voiceToggleRequest by rememberSaveable { mutableStateOf(0) }
     var gazeX by remember { mutableFloatStateOf(0f) }
     var gazeY by remember { mutableFloatStateOf(0f) }
@@ -100,12 +103,17 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
         if (width <= 0f || height <= 0f) return
         gazeX = ((position.x / width) * 2f - 1f).coerceIn(-1f, 1f)
         gazeY = ((position.y / height) * 2f - 1f).coerceIn(-1f, 1f)
-        touchReaction = when {
-            doubleTap -> 4
-            position.y / height < 0.34f -> 1
-            position.y / height > 0.68f -> 3
-            position.x / width < 0.34f || position.x / width > 0.66f -> 2
-            else -> 4
+        if (doubleTap) {
+            voiceMuted = !voiceMuted
+            bubbleMessage = if (voiceMuted) "Voz silenciada" else "Voz reativada"
+            touchReaction = 0
+        } else {
+            touchReaction = when {
+                position.y / height < 0.34f -> 1
+                position.y / height > 0.68f -> 3
+                position.x / width < 0.34f || position.x / width > 0.66f -> 2
+                else -> 4
+            }
         }
         touchSequence++
     }
@@ -171,6 +179,13 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                 onPausePlayback = playerViewModel::pausePlayback,
                 onResumePlayback = playerViewModel::resumePlayback,
                 onVoiceSearch = playerViewModel::playFromVoiceSearch,
+                onOpenRadio = { stationQuery ->
+                    val query = stationQuery?.let { "&query=${Uri.encode(it)}" }.orEmpty()
+                    navController.navigate("radio_keumusic_top?autoplay=true$query") {
+                        launchSingleTop = true
+                    }
+                },
+                voiceMuted = voiceMuted,
                 onToggleShuffle = playerViewModel::toggleShuffle,
                 onToggleRepeat = playerViewModel::toggleRepeat,
                 startWithWelcome = showIntro,
@@ -250,6 +265,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                             size = (154f * avatarScale).dp,
                             pulse = pulse,
                             speaking = aiSpeaking,
+                            muted = voiceMuted,
                             emotion = emotion,
                             gazeX = gazeX,
                             gazeY = gazeY,
@@ -305,9 +321,9 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                             gazeX = gazeX,
                             gazeY = gazeY,
                             touchReaction = touchReaction,
-                            onTouch = { _, _, _, _ ->
-                                // Avatar tap only reveals controls; it is not a screen-gaze event.
-                                controlsVisible = !controlsVisible
+                            onTouch = { position, width, height, doubleTap ->
+                                if (doubleTap) reactToAvatarTouch(position, width, height, true)
+                                else controlsVisible = !controlsVisible
                             },
                         )
                     }
@@ -434,6 +450,7 @@ private fun HologramFace(
     size: Dp,
     pulse: Float,
     speaking: Boolean,
+    muted: Boolean,
     emotion: KeuEmotion,
     gazeX: Float,
     gazeY: Float,
@@ -446,6 +463,7 @@ private fun HologramFace(
         KeuRobotAvatar(
             size = size,
             speaking = speaking,
+            muted = muted,
             listening = emotion == KeuEmotion.LISTENING,
             emotion = emotion.ordinal,
             pulse = pulse,
