@@ -193,12 +193,16 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                 val marginPx = with(density) { 14.dp.toPx() }
                 val startX = if (avatarX.isNaN()) (maxWidthPx - avatarSizePx - marginPx).coerceAtLeast(0f) else avatarX
                 val startY = if (avatarY.isNaN()) (maxHeightPx - avatarSizePx - marginPx).coerceAtLeast(0f) else avatarY
-                val emotion = remember(aiSpeaking, voiceStatus, lastTranscript) {
+                val emotion = remember(aiSpeaking, voiceStatus, lastTranscript, assistantMessage, bubbleMessage) {
+                    val moodText = (assistantMessage + " " + bubbleMessage + " " + lastTranscript).lowercase()
                     when {
                         aiSpeaking -> KeuEmotion.SPEAKING
                         voiceStatus.contains("pens", true) || voiceStatus.contains("analis", true) -> KeuEmotion.THINKING
                         voiceStatus.contains("escut", true) || voiceStatus.contains("microfone", true) -> KeuEmotion.LISTENING
-                        lastTranscript.contains("obrigad", true) || lastTranscript.contains("legal", true) -> KeuEmotion.HAPPY
+                        listOf("sinto muito", "lamento", "triste", "infelizmente", "me desculpa", "que pena").any(moodText::contains) -> KeuEmotion.SAD
+                        listOf("com raiva", "irritado", "irritante", "absurdo", "não aceito", "nao aceito", "inaceitável", "inaceitavel").any(moodText::contains) -> KeuEmotion.ANGRY
+                        listOf("parabéns", "parabens", "que ótimo", "que otimo", "excelente", "adorei", "fico feliz", "obrigado", "obrigada", "legal", "perfeito").any(moodText::contains) -> KeuEmotion.HAPPY
+                        moodText.contains("?") || listOf("vou verificar", "deixe-me pensar", "vamos analisar").any(moodText::contains) -> KeuEmotion.THINKING
                         else -> KeuEmotion.CALM
                     }
                 }
@@ -356,7 +360,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
     }
 }
 
-private enum class KeuEmotion { CALM, HAPPY, THINKING, LISTENING, SPEAKING }
+private enum class KeuEmotion { CALM, HAPPY, THINKING, LISTENING, SPEAKING, SAD, ANGRY }
 
 @Composable
 private fun MiniControl(label: String, onClick: () -> Unit) {
