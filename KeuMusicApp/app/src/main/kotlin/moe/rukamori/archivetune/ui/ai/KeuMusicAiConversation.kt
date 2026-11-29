@@ -320,6 +320,9 @@ fun KeuMusicAiConversation(
                 onSpeakingChanged(false)
             }
             cloudTtsEngine.stop()
+            // Suppress microphone capture during ElevenLabs synthesis as well as playback;
+            // otherwise the recognizer can mistake the assistant's own voice for a new command.
+            voiceEngine.setOutputActive(true)
             try {
                 cloudTtsEngine.speak(
                     text = answer,
