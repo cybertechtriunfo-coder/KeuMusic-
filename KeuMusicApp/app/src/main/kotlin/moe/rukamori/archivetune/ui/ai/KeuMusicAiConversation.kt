@@ -383,7 +383,7 @@ fun KeuMusicAiConversation(
                         voiceStatus = "Keu falou • voz oficial ElevenLabs"
                         // Only acknowledge the first-run greeting after ElevenLabs has
                         // actually completed playback. A network failure must not consume it.
-                        if (answer.startsWith("Olá! Eu sou o KeuMusic")) onWelcomeSpoken()
+                        if (answer.startsWith("Olá! Eu sou o KeuMusic") && !latestVoiceMuted) onWelcomeSpoken()
                     },
                 )
             } catch (cancelled: CancellationException) {
