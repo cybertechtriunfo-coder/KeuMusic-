@@ -81,6 +81,33 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
     var videoPlaybackActive by remember { mutableStateOf(false) }
     var voiceListening by rememberSaveable { mutableStateOf(false) }
     var voiceToggleRequest by rememberSaveable { mutableStateOf(0) }
+    var gazeX by remember { mutableFloatStateOf(0f) }
+    var gazeY by remember { mutableFloatStateOf(0f) }
+    var touchReaction by remember { mutableStateOf(0) }
+    var touchSequence by remember { mutableStateOf(0) }
+
+    LaunchedEffect(touchSequence) {
+        if (touchSequence > 0) {
+            delay(1_900)
+            touchReaction = 0
+            gazeX = 0f
+            gazeY = 0f
+        }
+    }
+
+    fun reactToAvatarTouch(position: Offset, width: Float, height: Float, doubleTap: Boolean = false) {
+        if (width <= 0f || height <= 0f) return
+        gazeX = ((position.x / width) * 2f - 1f).coerceIn(-1f, 1f)
+        gazeY = ((position.y / height) * 2f - 1f).coerceIn(-1f, 1f)
+        touchReaction = when {
+            doubleTap -> 4
+            position.y / height < 0.34f -> 1
+            position.y / height > 0.68f -> 3
+            position.x / width < 0.34f || position.x / width > 0.66f -> 2
+            else -> 4
+        }
+        touchSequence++
+    }
 
     LaunchedEffect(Unit) {
         val preferences = context.getSharedPreferences("keumusic_ai_runtime", android.content.Context.MODE_PRIVATE)
@@ -198,7 +225,17 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                             MiniControl("⌄") { expanded = false }
                             MiniControl("×") { dismissed = true; expanded = false }
                         }
-                        HologramFace(size = (132f * avatarScale).dp, pulse = pulse, emotion = emotion)
+                        HologramFace(
+                            size = (132f * avatarScale).dp,
+                            pulse = pulse,
+                            emotion = emotion,
+                            gazeX = gazeX,
+                            gazeY = gazeY,
+                            touchReaction = touchReaction,
+                            onTouch = { position, width, height, doubleTap ->
+                                reactToAvatarTouch(position, width, height, doubleTap)
+                            },
+                        )
                         if (controlsVisible) {
                             Text(
                                 text = voiceStatus,
@@ -234,16 +271,34 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                                         .coerceIn(0f, (maxWidthPx - avatarSizePx).coerceAtLeast(0f))
                                     avatarY = ((if (avatarY.isNaN()) startY else avatarY) + pan.y)
                                         .coerceIn(0f, (maxHeightPx - avatarSizePx).coerceAtLeast(0f))
+                                    val center = androidx.compose.ui.geometry.Offset(
+                                        centroid.x.coerceIn(0f, size.width),
+                                        centroid.y.coerceIn(0f, size.height),
+                                    )
+                                    gazeX = (center.x / size.width.coerceAtLeast(1) * 2f - 1f).coerceIn(-1f, 1f)
+                                    gazeY = (center.y / size.height.coerceAtLeast(1) * 2f - 1f).coerceIn(-1f, 1f)
                                 }
                             }
                             .pointerInput(Unit) {
                                 androidx.compose.foundation.gestures.detectTapGestures {
+                                    reactToAvatarTouch(it, size.width.toFloat(), size.height.toFloat(), doubleTap = false)
                                     controlsVisible = !controlsVisible
                                 }
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        HologramFace(size = avatarSize, pulse = pulse, emotion = emotion)
+                        HologramFace(
+                            size = avatarSize,
+                            pulse = pulse,
+                            emotion = emotion,
+                            gazeX = gazeX,
+                            gazeY = gazeY,
+                            touchReaction = touchReaction,
+                            onTouch = { position, width, height, doubleTap ->
+                                reactToAvatarTouch(position, width, height, doubleTap)
+                                controlsVisible = true
+                            },
+                        )
                     }
 
                     if (controlsVisible) {
@@ -356,13 +411,28 @@ private fun EmotionGlyph(modifier: Modifier = Modifier, emotion: KeuEmotion, pul
 }
 
 @Composable
-private fun HologramFace(size: Dp, pulse: Float, emotion: KeuEmotion) {
+private fun HologramFace(
+    size: Dp,
+    pulse: Float,
+    emotion: KeuEmotion,
+    gazeX: Float,
+    gazeY: Float,
+    touchReaction: Int,
+    onTouch: (Offset, Float, Float, Boolean) -> Unit,
+) {
     // Transparent canvas: show only Keu's 3D avatar, without a circular/square frame.
     Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
         AndroidView(
             factory = { context -> KeuHologram3DView(context) },
-            update = { view -> view.updateState(emotion == KeuEmotion.SPEAKING, emotion.ordinal, pulse) },
-            modifier = Modifier.fillMaxSize(),
+            update = { view -> view.updateState(emotion == KeuEmotion.SPEAKING, emotion.ordinal, pulse, gazeX, gazeY, touchReaction) },
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(size) {
+                    androidx.compose.foundation.gestures.detectTapGestures(
+                        onTap = { onTouch(it, this.size.width.toFloat(), this.size.height.toFloat(), false) },
+                        onDoubleTap = { onTouch(it, this.size.width.toFloat(), this.size.height.toFloat(), true) },
+                    )
+                },
         )
     }
 }
