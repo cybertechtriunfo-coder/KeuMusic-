@@ -438,29 +438,52 @@ fun KeuMusicAiConversation(
                 KeuLongTermMemory.clear(context)
                 speak("Pronto! Apaguei as lembranças de longo prazo que estavam salvas neste aparelho.")
             }
-            listOf("proxima", "troca de musica", "trocar musica", "outra musica", "passa a musica", "passa pra proxima", "pula", "pula a musica", "muda de musica", "proxima faixa", "avanca").any(command::contains) -> {
+            listOf(
+                "proxima", "troca de musica", "trocar musica", "troca a musica", "outra musica",
+                "passa a musica", "passa pra proxima", "pula", "pula a musica", "pula pra proxima",
+                "muda de musica", "muda pra outra", "proxima faixa", "avanca", "vai pra proxima",
+                "passa pra outra", "musica seguinte", "faixa seguinte", "nao gostei dessa",
+                "nao gostei dessa musica", "toca outra", "coloca outra"
+            ).any(command::contains) -> {
                 onPlayNext()
                 speak(listOf("Beleza! Vamos para a próxima.", "Pode deixar, já estou trocando.", "Pronto! Próxima música na área.").random())
             }
-            listOf("musica anterior", "volta a musica", "voltar musica", "faixa anterior", "volta uma", "volta pra anterior", "faixa passada").any(command::contains) -> {
+            listOf(
+                "musica anterior", "volta a musica", "voltar musica", "faixa anterior",
+                "volta uma", "volta pra anterior", "faixa passada", "musica passada",
+                "volta pra musica anterior", "toca a anterior", "retrocede uma"
+            ).any(command::contains) -> {
                 onPlayPrevious()
                 speak("Claro! Voltando para a música anterior.")
             }
-            listOf("pausa", "pausar", "para a musica", "parar musica", "pode parar").any(command::contains) -> {
+            listOf(
+                "pausa", "pausar", "pause", "para a musica", "parar musica", "pode parar",
+                "para de tocar", "interrompe a musica", "silencio", "fica em silencio",
+                "pausa ai", "pode pausar", "interrompe"
+            ).any(command::contains) -> {
                 onPausePlayback()
                 speak("Tudo bem, pausei a música.")
             }
-            listOf("continua", "continuar", "retoma", "retomar", "volta a tocar", "pode tocar").any(command::contains) -> {
+            listOf(
+                "continua", "continuar", "continue", "retoma", "retomar", "volta a tocar",
+                "pode tocar", "despausa", "tira da pausa", "continua a musica",
+                "pode continuar", "retoma a musica", "volta a musica"
+            ).any(command::contains) -> {
                 onResumePlayback()
                 speak("Pronto! A música está tocando novamente.")
             }
-            command.startsWith("toca ") || command.startsWith("tocar ") ||
+            command.startsWith("toca ") || command == "toca" || command.startsWith("tocar ") ||
                 command.startsWith("quero tocar ") || command.startsWith("coloca ") ||
-                command.startsWith("quero ouvir ") || command.startsWith("quero escutar ") ||
-                command.startsWith("reproduz ") || command.startsWith("toque ") -> {
+                command.startsWith("bota ") || command.startsWith("quero ouvir ") ||
+                command.startsWith("quero escutar ") || command.startsWith("reproduz ") ||
+                command.startsWith("toque ") || command.startsWith("procura ") ||
+                command.startsWith("procure ") || command.startsWith("busca ") ||
+                command.startsWith("encontra ") || command.startsWith("quero escutar ") ||
+                command.startsWith("coloca pra tocar ") || command.startsWith("bota pra tocar ") ||
+                command.startsWith("toca pra mim ") || command.startsWith("toca ai ") -> {
                 val query = command
-                    .replace(Regex("^(coloca pra tocar|bota pra tocar|toca|tocar|quero tocar|toque|coloca|reproduz|quero ouvir|quero escutar)\\s+"), "")
-                    .replace(Regex("^(a musica|uma musica|musica|o album|album|a faixa|faixa)\\s+"), "")
+                    .replace(Regex("^(coloca pra tocar|bota pra tocar|toca pra mim|toca ai|bota|toca|tocar|quero tocar|toque|coloca|reproduz|procura|procure|busca|encontra|quero ouvir|quero escutar)\\s+"), "")
+                    .replace(Regex("^(pra mim|para mim|a musica|uma musica|musica|o album|album|a faixa|faixa)\\s+"), "")
                     .trim()
                 if (query.isNotBlank()) {
                     onVoiceSearch(query)
