@@ -129,102 +129,81 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
             else -> 0.012f
         }
 
-        // Metallic shoulders and chest: a compact upper-body silhouette.
-        drawSphere(0f, -0.57f, 0f, 0.25f, 0.34f, 0.23f, 0.07f, 0.35f, 0.52f, 1f)
-        drawSphere(0f, -0.92f, -0.02f, 0.63f, 0.42f, 0.31f, 0.035f, 0.18f, 0.31f, 0.95f)
-        drawSphere(-0.48f, -0.79f, 0f, 0.25f, 0.31f, 0.25f, 0.06f, 0.39f, 0.58f, 0.95f)
-        drawSphere(0.48f, -0.79f, 0f, 0.25f, 0.31f, 0.25f, 0.06f, 0.39f, 0.58f, 0.95f)
-        drawSphere(0f, -0.83f, 0.285f, 0.20f, 0.17f, 0.045f, 0.08f, 0.82f, 1f, 1f)
-        drawSphere(0f, -0.83f, 0.325f, 0.105f, 0.09f, 0.035f, 0.35f, 0.96f, 1f, 1f)
-
-        // Articulated holographic arms and hands. The right hand rises to the ear while listening,
-        // both hands make small open gestures while speaking, and both rest naturally otherwise.
+        // Keu is an elegant light-form holographic companion, not a metal robot.
+        // Layered translucent cyan, blue, violet and magenta volumes create a soft
+        // futuristic silhouette with a calm, expressive human-like face.
+        val breathe = sin(seconds * 1.35f) * 0.025f
+        val aura = 0.48f + 0.20f * sin(seconds * 2.1f)
         val listening = emotion == 3
         val happy = emotion == 1
-        val handMotion = if (speaking || listening || happy || touchReaction == 4) sin(seconds * 3.7f) * 0.055f else 0f
-        val leftLift = if (happy) 0.24f + handMotion else if (speaking) 0.10f + handMotion else 0f
-        val rightLift = if (listening) 1.34f + handMotion else if (happy || touchReaction == 4) 0.24f + handMotion else if (speaking) 0.12f + handMotion else 0f
-        drawSphere(-0.57f, -0.76f, 0.16f, 0.145f, 0.24f, 0.14f, 0.055f, 0.34f, 0.49f, 1f)
-        drawSphere(-0.70f, -0.98f + leftLift * 0.18f, 0.23f, 0.115f, 0.25f, 0.115f, 0.075f, 0.48f, 0.64f, 1f)
-        drawSphere(-0.78f, -1.20f + leftLift, 0.27f, 0.095f, 0.17f, 0.085f, 0.10f, 0.60f, 0.73f, 1f)
-        drawSphere(-0.79f, -1.34f + leftLift, 0.29f, 0.105f, 0.12f, 0.065f, 0.12f, 0.70f, 0.82f, 1f)
-        for (finger in 0..3) {
-            drawSphere(-0.86f + finger * 0.045f, -1.47f + leftLift, 0.30f, 0.022f, 0.085f, 0.025f, 0.14f, 0.75f, 0.86f, 0.96f)
+        val speakingWave = (0.5f + 0.5f * sin(seconds * 8.2f)).coerceIn(0f, 1f)
+        val headTurn = sin(seconds * 0.62f) * 2.2f + gazeX * 9f
+        val eyeGazeX = gazeX * 0.045f
+        val eyeGazeY = -gazeY * 0.032f
+        val blinkPhase = seconds % 4.4f
+        val blinking = blinkPhase in 4.12f..4.24f
+        val eyeHeight = if (blinking) 0.009f else 0.060f
+
+        // Floating energy field and shoulders: no armor, plates, antenna or mechanical joints.
+        drawSphere(0f, -0.67f, -0.06f, 0.68f, 0.43f, 0.30f, 0.10f, 0.30f, 0.96f, 0.28f)
+        drawSphere(0f, -0.56f, 0.12f, 0.54f, 0.36f, 0.22f, 0.20f, 0.56f, 1f, 0.52f)
+        drawSphere(0f, -0.36f, 0.18f, 0.25f, 0.20f, 0.16f, 0.40f, 0.32f, 1f, 0.58f)
+        drawSphere(0f, -0.86f, 0.18f, 0.42f, 0.12f, 0.12f, 0.18f, 0.86f, 1f, 0.62f)
+
+        // Soft holographic head silhouette with a violet crown and luminous face.
+        drawHeadSphere(0f, 0.34f, 0f, 0.57f, 0.76f + breathe, 0.43f, 0.10f, 0.28f, 0.90f, 0.48f, headTurn)
+        drawHeadSphere(0f, 0.66f, -0.015f, 0.54f, 0.40f, 0.42f, 0.42f, 0.20f, 0.98f, 0.56f, headTurn)
+        drawHeadSphere(0f, 0.31f, 0.365f, 0.43f, 0.57f, 0.16f, 0.16f, 0.67f, 1f, 0.82f, headTurn)
+        drawHeadSphere(-0.32f, 0.31f, 0.37f, 0.13f, 0.28f, 0.10f, 0.30f, 0.34f, 1f, 0.62f, headTurn)
+        drawHeadSphere(0.32f, 0.31f, 0.37f, 0.13f, 0.28f, 0.10f, 0.30f, 0.34f, 1f, 0.62f, headTurn)
+
+        // Flowing luminous crown strands, like ribbons of light instead of robot hardware.
+        val crownPulse = 0.58f + 0.30f * sin(seconds * 2.8f)
+        drawHeadSphere(-0.25f, 0.84f, 0.12f, 0.22f, 0.16f, 0.24f, 0.50f, 0.18f, 1f, crownPulse, headTurn)
+        drawHeadSphere(0.02f, 0.94f, 0.08f, 0.27f, 0.15f, 0.24f, 0.12f, 0.68f, 1f, crownPulse, headTurn)
+        drawHeadSphere(0.27f, 0.83f, 0.10f, 0.19f, 0.17f, 0.22f, 0.16f, 0.34f, 1f, crownPulse, headTurn)
+
+        // Expressive eyes with a soft neon iris; the gaze follows real touches on the avatar.
+        val eyeColor = when (emotion) {
+            2 -> floatArrayOf(0.78f, 0.40f, 1f)
+            1 -> floatArrayOf(0.30f, 1f, 0.86f)
+            else -> floatArrayOf(0.24f, 0.88f, 1f)
         }
-        drawSphere(0.57f, -0.76f, 0.16f, 0.145f, 0.24f, 0.14f, 0.055f, 0.34f, 0.49f, 1f)
-        if (listening || happy || speaking || touchReaction == 4) {
-            val elbowY = if (listening) -0.39f else -0.57f
-            val wristY = if (listening) 0.02f + handMotion else -0.91f + rightLift * 0.58f
-            val palmY = if (listening) 0.22f + handMotion else -1.15f + rightLift
-            drawSphere(0.69f, elbowY, 0.23f, 0.12f, 0.29f, 0.12f, 0.075f, 0.48f, 0.64f, 1f)
-            drawSphere(0.76f, wristY, 0.27f, 0.105f, 0.25f, 0.105f, 0.10f, 0.60f, 0.73f, 1f)
-            drawSphere(0.72f, palmY, 0.30f, 0.105f, 0.13f, 0.075f, 0.12f, 0.70f, 0.82f, 1f)
-            for (finger in 0..3) {
-                drawSphere(0.64f + finger * 0.045f, palmY + 0.14f, 0.31f, 0.022f, 0.085f, 0.025f, 0.14f, 0.75f, 0.86f, 0.96f)
-            }
-        } else {
-            drawSphere(0.70f, -0.98f, 0.23f, 0.115f, 0.25f, 0.115f, 0.075f, 0.48f, 0.64f, 1f)
-            drawSphere(0.78f, -1.20f, 0.27f, 0.095f, 0.17f, 0.085f, 0.10f, 0.60f, 0.73f, 1f)
-            drawSphere(0.79f, -1.34f, 0.29f, 0.105f, 0.12f, 0.065f, 0.12f, 0.70f, 0.82f, 1f)
-            for (finger in 0..3) {
-                drawSphere(0.68f + finger * 0.045f, -1.47f, 0.30f, 0.022f, 0.085f, 0.025f, 0.14f, 0.75f, 0.86f, 0.96f)
-            }
-        }
-
-        // Expressive compact robot head: graphite shell, segmented armor and cyan optics.
-        drawHeadSphere(0f, 0.30f, 0f, 0.555f, 0.72f + breathing, 0.46f, 0.035f, 0.20f, 0.30f, 1f, headTurn)
-        drawHeadSphere(0f, 0.79f, -0.025f, 0.565f, 0.31f, 0.47f, 0.025f, 0.12f, 0.21f, 1f, headTurn)
-        drawHeadSphere(0f, 0.51f, 0.405f, 0.465f, 0.235f, 0.075f, 0.055f, 0.31f, 0.43f, 1f, headTurn)
-        drawHeadSphere(0f, 0.27f, 0.405f, 0.405f, 0.30f, 0.085f, 0.045f, 0.23f, 0.34f, 1f, headTurn)
-        drawHeadSphere(-0.49f, 0.30f, 0.02f, 0.13f, 0.21f, 0.16f, 0.035f, 0.25f, 0.36f, 1f, headTurn)
-        drawHeadSphere(0.49f, 0.30f, 0.02f, 0.13f, 0.21f, 0.16f, 0.035f, 0.25f, 0.36f, 1f, headTurn)
-
-        // Side audio/temple modules pulse while Keu listens or speaks.
-        val modulePulse = 0.55f + 0.35f * sin(seconds * if (speaking || listening) 8f else 2.2f)
-        drawHeadSphere(-0.57f, 0.36f, 0.045f, 0.075f, 0.13f, 0.12f, 0.04f, 0.42f, 0.57f, 1f, headTurn)
-        drawHeadSphere(0.57f, 0.36f, 0.045f, 0.075f, 0.13f, 0.12f, 0.04f, 0.42f, 0.57f, 1f, headTurn)
-        drawHeadSphere(-0.585f, 0.36f, 0.15f, 0.025f, 0.065f, 0.025f, 0.10f, 0.82f, 1f, modulePulse, headTurn)
-        drawHeadSphere(0.585f, 0.36f, 0.15f, 0.025f, 0.065f, 0.025f, 0.10f, 0.82f, 1f, modulePulse, headTurn)
-
-        // Forehead status light and a small animated antenna.
-        val antennaPulse = 0.55f + 0.40f * sin(seconds * 4.5f)
-        drawHeadSphere(0f, 1.065f, 0.015f, 0.055f, 0.13f, 0.055f, 0.08f, 0.32f, 0.44f, 1f, headTurn)
-        drawHeadSphere(0f, 1.19f + sin(seconds * 2.8f) * 0.012f, 0.02f, 0.075f, 0.075f, 0.075f, 0.12f, 0.84f, 1f, antennaPulse, headTurn)
-        drawHeadSphere(0f, 0.96f, 0.43f, 0.13f, 0.035f, 0.025f, 0.12f, 0.84f, 1f, antennaPulse, headTurn)
-
-        // Eye movement is driven by real screen-touch coordinates from the overlay.
-        val eyeGazeX = sin(seconds * 0.43f) * 0.004f + gazeX * 0.055f
-        val eyeGazeY = sin(seconds * 0.31f + 0.8f) * 0.002f - gazeY * 0.038f
-        val eyeGlow = when (emotion) {
-            2 -> floatArrayOf(0.67f, 0.48f, 1f)
-            1 -> floatArrayOf(0.35f, 1f, 0.92f)
-            else -> floatArrayOf(0.18f, 0.86f, 1f)
-        }
-        val eyeOpen = if (blinking) 0.012f else 0.092f
         for (side in listOf(-1f, 1f)) {
-            val eyeX = side * 0.19f
-            drawHeadSphere(eyeX, 0.45f, 0.475f, 0.145f, eyeOpen + 0.025f, 0.045f, 0.015f, 0.075f, 0.12f, 1f, headTurn)
+            val eyeX = side * 0.18f
+            drawHeadSphere(eyeX, 0.43f, 0.495f, 0.12f, eyeHeight + 0.018f, 0.035f, 0.035f, 0.18f, 0.42f, 0.94f, headTurn)
             if (!blinking) {
-                drawHeadSphere(eyeX, 0.45f, 0.51f, 0.112f, 0.072f, 0.025f, eyeGlow[0] * 0.34f, eyeGlow[1] * 0.34f, eyeGlow[2] * 0.34f, 1f, headTurn)
-                drawHeadSphere(eyeX + eyeGazeX, 0.45f + eyeGazeY, 0.535f, 0.052f, 0.052f, 0.022f, eyeGlow[0], eyeGlow[1], eyeGlow[2], 1f, headTurn)
-                drawHeadSphere(eyeX + eyeGazeX, 0.45f + eyeGazeY, 0.554f, 0.020f, 0.026f, 0.012f, 0.92f, 0.99f, 1f, 1f, headTurn)
+                drawHeadSphere(eyeX, 0.43f, 0.525f, 0.083f, 0.048f, 0.022f, eyeColor[0] * 0.55f, eyeColor[1] * 0.55f, eyeColor[2] * 0.55f, 1f, headTurn)
+                drawHeadSphere(eyeX + eyeGazeX, 0.43f + eyeGazeY, 0.548f, 0.041f, 0.041f, 0.018f, eyeColor[0], eyeColor[1], eyeColor[2], 1f, headTurn)
+                drawHeadSphere(eyeX + eyeGazeX, 0.43f + eyeGazeY, 0.562f, 0.016f, 0.018f, 0.010f, 0.96f, 1f, 1f, 1f, headTurn)
             }
         }
 
-        // Segmented cheek guards and jaw armor keep the face unmistakably robotic.
-        drawHeadSphere(-0.37f, 0.18f, 0.455f, 0.095f, 0.19f, 0.055f, 0.055f, 0.36f, 0.49f, 1f, headTurn)
-        drawHeadSphere(0.37f, 0.18f, 0.455f, 0.095f, 0.19f, 0.055f, 0.055f, 0.36f, 0.49f, 1f, headTurn)
-        drawHeadSphere(0f, -0.015f, 0.405f, 0.31f, 0.105f, 0.075f, 0.035f, 0.16f, 0.25f, 1f, headTurn)
+        // Gentle nose and animated smile; speech animation follows the actual TTS state.
+        drawHeadSphere(0f, 0.29f, 0.535f, 0.045f, 0.095f, 0.025f, 0.56f, 0.83f, 1f, 0.64f, headTurn)
+        val mouthOpen = if (speaking) 0.018f + 0.060f * speakingWave else if (happy) 0.036f else 0.012f
+        drawHeadSphere(0f, 0.12f, 0.525f, 0.105f, mouthOpen, 0.025f, 0.72f, 0.36f, 1f, 0.92f, headTurn)
+        drawHeadSphere(0f, 0.115f, 0.548f, 0.060f, (mouthOpen * 0.42f).coerceAtLeast(0.008f), 0.012f, 0.35f, 0.94f, 1f, 0.95f, headTurn)
 
-        // A small animated voice grille reacts to real speech, not just idle animation.
-        val grilleWave = if (speaking) 0.5f + 0.5f * sin(seconds * 9f) else 0.22f
-        for (bar in 0..4) {
-            val barX = -0.12f + bar * 0.06f
-            val barHeight = if (speaking) 0.025f + grilleWave * 0.035f * (1f - kotlin.math.abs(2 - bar) * 0.18f) else 0.018f
-            drawHeadSphere(barX, 0.105f, 0.49f, 0.012f, barHeight, 0.012f, 0.10f, 0.82f, 1f, 0.72f + grilleWave * 0.25f, headTurn)
+        // Orbiting light particles give the hologram life without cluttering its face.
+        for (index in 0..5) {
+            val angle = seconds * (0.55f + index * 0.035f) + index * (PI.toFloat() / 3f)
+            val radius = 0.72f + 0.035f * sin(seconds * 2f + index)
+            val px = kotlin.math.cos(angle) * radius
+            val py = 0.28f + kotlin.math.sin(angle) * 0.82f
+            val color = when (index % 3) {
+                0 -> floatArrayOf(0.20f, 0.88f, 1f)
+                1 -> floatArrayOf(0.68f, 0.30f, 1f)
+                else -> floatArrayOf(1f, 0.30f, 0.76f)
+            }
+            drawSphere(px, py, 0.34f, 0.025f, 0.025f, 0.025f, color[0], color[1], color[2], aura)
         }
-        // Cyan collar links the head and armored chest.
-        drawSphere(0f, -0.58f, 0.205f, 0.27f, 0.055f, 0.035f, 0.12f, 0.78f, 0.96f, 1f)
+
+        // The chest light becomes a colorful audio pulse while Keu speaks.
+        val corePulse = if (speaking) 0.55f + 0.40f * speakingWave else 0.45f + 0.18f * sin(seconds * 2.3f)
+        drawSphere(0f, -0.57f, 0.34f, 0.12f, 0.055f, 0.035f, 0.18f, 0.88f, 1f, corePulse)
+        drawSphere(0f, -0.57f, 0.37f, 0.055f, 0.025f, 0.018f, 0.92f, 0.34f, 1f, corePulse)
+
     }
 
     private fun drawHeadSphere(
