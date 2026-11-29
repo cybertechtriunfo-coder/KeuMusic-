@@ -76,6 +76,7 @@ fun KeuMusicAiConversation(
     val conversationScope = rememberCoroutineScope()
     var isThinking by remember { mutableStateOf(false) }
     var speechJob by remember { mutableStateOf<Job?>(null) }
+    val latestVoiceMuted by rememberUpdatedState(voiceMuted)
     var input by rememberSaveable { mutableStateOf("") }
     var voiceReady by remember { mutableStateOf(false) }
     var systemTts by remember { mutableStateOf<TextToSpeech?>(null) }
@@ -249,8 +250,14 @@ fun KeuMusicAiConversation(
 
     LaunchedEffect(voiceMuted) {
         if (voiceMuted) {
+            // Double-tap is a hard mute: cancel pending and active speech on every engine.
+            pendingSpeech = null
+            pendingSpeechUseSystemTts = false
             speechJob?.cancel()
+            speechJob = null
             cloudTtsEngine.stop()
+            systemTts?.stop()
+            offlineTtsEngine.stop()
             voiceEngine.setOutputActive(false)
             onSpeakingChanged(false)
         }
@@ -287,6 +294,7 @@ fun KeuMusicAiConversation(
             .trim()
 
     fun playSystemAnswer(answer: String) {
+        if (latestVoiceMuted) return
         val engine = systemTts
         if (engine == null || !systemTtsReady) {
             voiceEngine.setOutputActive(false)
@@ -323,10 +331,12 @@ fun KeuMusicAiConversation(
     }
 
     fun playAnswer(answer: String) {
+        if (latestVoiceMuted) return
         speechJob?.cancel()
         speechJob = conversationScope.launch {
+            if (latestVoiceMuted) return@launch
             // Every spoken response uses the exact official ElevenLabs voice.
-            // The bundled Piper voice is reserved for offline accessibility tests,
+            // The bundled Piper voice is reserved for explicit offline accessibility,
             // never as an automatic substitute that changes Keu's identity.
             val onStart = {
                 voiceEngine.setOutputActive(true)
@@ -353,35 +363,23 @@ fun KeuMusicAiConversation(
                 onDone()
                 throw cancelled
             } catch (error: Exception) {
-                val detail = error.message.orEmpty().take(110)
-                voiceStatus = "Voz online indisponível (${detail.ifBlank { "serviço indisponível" }}). Preparando a voz masculina offline..."
-                try {
-                    offlineTtsEngine.initialize { status -> voiceStatus = status }
-                    offlineTtsEngine.speak(
-                        text = answer,
-                        onStart = onStart,
-                        onDone = {
-                            onDone()
-                            voiceStatus = "Keu respondeu com a voz masculina offline pt-BR."
-                        },
-                        onError = { fallbackError ->
-                            onDone()
-                            voiceStatus = "Falha também na voz offline: ${fallbackError.take(120)}"
-                            onAssistantMessageChanged("Não consegui reproduzir o áudio. A resposta continua disponível em texto.")
-                        },
-                    )
-                } catch (fallbackError: Exception) {
+                if (latestVoiceMuted) {
                     onDone()
-                    voiceStatus = "Voz online e offline indisponíveis: ${fallbackError.message.orEmpty().take(120)}"
-                    onAssistantMessageChanged("Não consegui reproduzir o áudio. A resposta continua disponível em texto.")
+                    return@launch
                 }
+                val detail = error.message.orEmpty().take(110)
+                // Never replace the official KeuMusic voice automatically. If ElevenLabs
+                // is unavailable, keep the answer visible and wait for the official voice.
+                onDone()
+                voiceStatus = "Voz oficial indisponível (${detail.ifBlank { "serviço indisponível" }}). A resposta ficou disponível em texto."
+                onAssistantMessageChanged("Não consegui reproduzir o áudio agora. A resposta continua disponível em texto.")
             }
         }
     }
     fun speak(answer: String) {
         onAssistantMessageChanged(answer)
         addConversationLine("KeuMusic", answer)
-        if (voiceMuted) {
+        if (latestVoiceMuted) {
             voiceStatus = "Voz silenciada no holograma. Toque duas vezes no rosto para reativar."
         } else if (voiceReady || systemTtsReady) {
             playAnswer(answer)
@@ -700,7 +698,12 @@ fun KeuMusicAiConversation(
     val latestStatusHandler by rememberUpdatedState<(String) -> Unit> { onStatusChanged(it) }
     LaunchedEffect(voiceStatus) { latestStatusHandler(voiceStatus) }
 
-    LaunchedEffect(voiceReady, systemTtsReady, systemTtsInitFinished, pendingSpeech, pendingSpeechUseSystemTts) {
+    LaunchedEffect(voiceReady, systemTtsReady, systemTtsInitFinished, pendingSpeech, pendingSpeechUseSystemTts, voiceMuted) {
+        if (voiceMuted) {
+            pendingSpeech = null
+            pendingSpeechUseSystemTts = false
+            return@LaunchedEffect
+        }
         val queued = pendingSpeech
         val canSpeakQueued = if (pendingSpeechUseSystemTts) {
             systemTtsReady || (systemTtsInitFinished && voiceReady)
