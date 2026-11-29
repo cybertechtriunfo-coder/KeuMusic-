@@ -1,6 +1,6 @@
 /*
  * KeuMusic AI | Offline Brazilian Portuguese male voice
- * Piper Cadu medium via sherpa-onnx. Voice files stay in app-private storage.
+ * Piper Cadu medium via sherpa-onnx. The model and Brazilian Portuguese phonemes are bundled in the APK.
  */
 package moe.rukamori.archivetune.ui.ai.engine
 
@@ -192,43 +192,55 @@ class KeuOfflineTtsEngine(private val context: Context) {
         tts = null
     }
 
+    /**
+     * Installs the verified male pt-BR voice and pronunciation data bundled in the APK.
+     * There are no first-use downloads on the user's device.
+     */
     private fun ensureVoiceFiles(onStatus: (String) -> Unit): File {
         val root = File(context.filesDir, "keumusic-voice").apply { mkdirs() }
         val finalDir = File(root, MODEL_DIR)
         if (isVoiceReady(finalDir)) return finalDir
 
-        onStatus("Preparando a voz masculina do Keu • download inicial de aproximadamente 75 MB...")
-        val staging = File(root, "$MODEL_DIR-staging").apply { deleteRecursively(); mkdirs() }
-        val modelArchive = File(root, "cadu-medium.tar.bz2")
-        download(MODEL_URL, modelArchive, MODEL_SHA256) { downloaded, total ->
-            val totalLabel = if (total > 0L) " de ${total / (1024 * 1024)} MB" else ""
-            onStatus("Baixando voz masculina do Keu: ${downloaded / (1024 * 1024)} MB$totalLabel")
+        onStatus("Preparando a voz masculina do Keu a partir dos arquivos do APK...")
+        val staging = File(root, "$MODEL_DIR-staging").apply {
+            deleteRecursively()
+            mkdirs()
         }
-        onStatus("Download concluído • extraindo o modelo de voz masculina...")
-        extractModel(modelArchive, staging)
-        modelArchive.delete()
-
-        onStatus("Instalando a pronúncia em português brasileiro...")
-        val espeakArchive = File(root, "espeak-ng-data.tar.bz2")
-        download(ESPEAK_URL, espeakArchive, null) { downloaded, total ->
-            val totalLabel = if (total > 0L) " de ${total / (1024 * 1024)} MB" else ""
-            onStatus("Baixando pronúncia pt-BR: ${downloaded / (1024 * 1024)} MB$totalLabel")
-        }
-        onStatus("Pronúncia pt-BR baixada • instalando arquivos de pronúncia...")
-        extractEspeakData(espeakArchive, File(staging, "espeak-ng-data"))
-        espeakArchive.delete()
-
-        onStatus("Finalizando instalação e verificando os arquivos da voz...")
-        if (!isVoiceReady(staging)) {
+        try {
+            val assetRoot = "keumusic-voice/$MODEL_DIR"
+            copyAssetTree(assetRoot, staging)
+            if (!isVoiceReady(staging)) {
+                error("Os arquivos da voz masculina incluídos no APK estão incompletos.")
+            }
+            finalDir.deleteRecursively()
+            if (!staging.renameTo(finalDir)) {
+                staging.copyRecursively(finalDir, overwrite = true)
+                staging.deleteRecursively()
+            }
+            onStatus("Voz masculina offline pt-BR instalada • Keu está pronto para responder.")
+            return finalDir
+        } catch (error: Exception) {
             staging.deleteRecursively()
-            error("Os arquivos da voz Cadu ficaram incompletos. Tente novamente com uma conexão estável.")
+            throw IllegalStateException(
+                "Não encontrei a voz masculina offline dentro deste APK. Reinstale a versão completa do KeuMusic.",
+                error,
+            )
         }
-        finalDir.deleteRecursively()
-        if (!staging.renameTo(finalDir)) {
-            staging.copyRecursively(finalDir, overwrite = true)
-            staging.deleteRecursively()
+    }
+
+    private fun copyAssetTree(assetPath: String, destination: File) {
+        val children = context.assets.list(assetPath).orEmpty()
+        if (children.isNotEmpty()) {
+            destination.mkdirs()
+            children.forEach { child ->
+                copyAssetTree("$assetPath/$child", File(destination, child))
+            }
+        } else {
+            destination.parentFile?.mkdirs()
+            context.assets.open(assetPath).use { input ->
+                FileOutputStream(destination).use { output -> input.copyTo(output) }
+            }
         }
-        return finalDir
     }
 
     private fun isVoiceReady(dir: File): Boolean =
