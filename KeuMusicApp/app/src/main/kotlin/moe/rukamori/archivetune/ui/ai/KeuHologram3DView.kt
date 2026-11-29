@@ -142,8 +142,8 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
         val listening = emotion == 3
         val happy = emotion == 1
         val handMotion = if (speaking || listening || happy || touchReaction == 4) sin(seconds * 3.7f) * 0.055f else 0f
-        val leftLift = if (happy) 0.24f + handMotion else 0f
-        val rightLift = if (listening) 1.34f + handMotion else if (happy || touchReaction == 4) 0.24f + handMotion else 0f
+        val leftLift = if (happy) 0.24f + handMotion else if (speaking) 0.10f + handMotion else 0f
+        val rightLift = if (listening) 1.34f + handMotion else if (happy || touchReaction == 4) 0.24f + handMotion else if (speaking) 0.12f + handMotion else 0f
         drawSphere(-0.57f, -0.76f, 0.16f, 0.145f, 0.24f, 0.14f, 0.055f, 0.34f, 0.49f, 1f)
         drawSphere(-0.70f, -0.98f + leftLift * 0.18f, 0.23f, 0.115f, 0.25f, 0.115f, 0.075f, 0.48f, 0.64f, 1f)
         drawSphere(-0.78f, -1.20f + leftLift, 0.27f, 0.095f, 0.17f, 0.085f, 0.10f, 0.60f, 0.73f, 1f)
@@ -152,7 +152,7 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
             drawSphere(-0.86f + finger * 0.045f, -1.47f + leftLift, 0.30f, 0.022f, 0.085f, 0.025f, 0.14f, 0.75f, 0.86f, 0.96f)
         }
         drawSphere(0.57f, -0.76f, 0.16f, 0.145f, 0.24f, 0.14f, 0.055f, 0.34f, 0.49f, 1f)
-        if (listening || happy || touchReaction == 4) {
+        if (listening || happy || speaking || touchReaction == 4) {
             val elbowY = if (listening) -0.39f else -0.57f
             val wristY = if (listening) 0.02f + handMotion else -0.91f + rightLift * 0.58f
             val palmY = if (listening) 0.22f + handMotion else -1.15f + rightLift
