@@ -40,7 +40,7 @@ object KeuMusicAiBrain {
         recentHistory: List<String> = emptyList(),
     ): String = withContext(Dispatchers.IO) {
         val requestStartedAt = System.currentTimeMillis()
-        val localDecision = KeuAiLocalFirstRouter.decide(question)
+        val localDecision = KeuAiLocalFirstRouter.decide(context, question)
         localDecision.answer?.let { answer ->
             KeuAiTraceStore.record(context, KeuAiRoute.LOCAL_RULES, System.currentTimeMillis() - requestStartedAt, true)
             return@withContext answer
