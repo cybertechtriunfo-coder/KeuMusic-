@@ -317,6 +317,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel, navController: NavHostCo
                             size = avatarSize,
                             pulse = pulse,
                             speaking = aiSpeaking,
+                            muted = voiceMuted,
                             emotion = emotion,
                             gazeX = gazeX,
                             gazeY = gazeY,
