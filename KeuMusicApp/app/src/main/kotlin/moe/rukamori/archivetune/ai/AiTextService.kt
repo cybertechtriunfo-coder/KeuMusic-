@@ -62,7 +62,7 @@ object AiTextService {
         val body = JSONObject()
             .put("message", question.trim().take(2_000))
             .put("history", JSONArray().also { array ->
-                recentHistory.takeLast(8).forEach { line -> array.put(line.take(500)) }
+                recentHistory.takeLast(5).forEach { line -> array.put(line.take(360)) }
             })
             .put("language", "pt-BR")
             .put("client", "KeuMusic Android")
