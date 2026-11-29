@@ -120,12 +120,12 @@ fun KeuMusicAiConversation(
     fun stopVoiceService() {
         context.getSharedPreferences("keumusic_ai_runtime", android.content.Context.MODE_PRIVATE)
             .edit().putBoolean("voice_output_active", false).apply()
-        runCatching {
-            context.startService(
-                Intent(context, KeuMusicAiVoiceService::class.java)
-                    .setAction(KeuMusicAiVoiceService.ACTION_STOP),
-            )
-        }
+        // stopService() is allowed for an already-running service even when the
+        // activity is no longer foreground; startService(ACTION_STOP) can be rejected
+        // by Android background-execution limits and the old runCatching hid that failure.
+        context.stopService(
+            Intent(context, KeuMusicAiVoiceService::class.java),
+        )
     }
 
     // Android TTS is permitted only when a masculine pt-BR voice is positively
