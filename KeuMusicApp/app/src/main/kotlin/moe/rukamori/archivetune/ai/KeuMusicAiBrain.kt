@@ -138,7 +138,7 @@ object KeuMusicAiBrain {
         )
         }
         } catch (timeout: TimeoutCancellationException) {
-            return@withContext "Não consegui conectar à inteligência agora. Mas continuo pronto para controlar suas músicas localmente."
+            return@withContext "A conexão inteligente está indisponível para perguntas gerais. Os comandos de música continuam locais: diga tocar uma música, próxima, anterior, pausar ou continuar."
         }
     }
 
@@ -156,7 +156,7 @@ object KeuMusicAiBrain {
             normalized.contains("seu nome") || normalized.contains("quem é você") || normalized.contains("quem e voce") ->
                 "Sou o KeuMusic, mas pode me chamar de Keu. Fui criado por Cleudeson Soares."
             else ->
-                "No momento, estou sem conexão com a inteligência online. Os controles de música continuam funcionando diretamente no aparelho."
+                "A conexão inteligente está indisponível para perguntas gerais. Os comandos de música continuam locais: diga tocar uma música, próxima, anterior, pausar ou continuar."
         }
     }
 }
