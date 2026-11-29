@@ -67,15 +67,25 @@ class KeuMusicAiVoiceService : Service() {
         }
 
         val notification = buildNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ServiceCompat.startForeground(
-                this,
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ServiceCompat.startForeground(
+                    this,
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        } catch (error: SecurityException) {
+            sendBroadcast(
+                Intent(ACTION_STATUS)
+                    .setPackage(packageName)
+                    .putExtra(EXTRA_TEXT, "O Android bloqueou o serviço de microfone. Abra o KeuMusic e autorize a escuta novamente."),
             )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+            stopSelf(startId)
+            return
         }
 
         speechEngine.setOutputActive(
