@@ -198,6 +198,12 @@ fun KeuMusicAiConversation(
         }
     }
 
+    // Playback controls update the conversation bubble without speaking over music.
+    fun showMusicAction(message: String) {
+        onAssistantMessageChanged(message)
+        addConversationLine("KeuMusic", message)
+    }
+
     LaunchedEffect(memoryEnabled) {
         context.getSharedPreferences("keumusic_ai_private_memory", android.content.Context.MODE_PRIVATE)
             .edit().putBoolean("memory_enabled", memoryEnabled).apply()
@@ -318,27 +324,46 @@ fun KeuMusicAiConversation(
 
     fun playAnswer(answer: String) {
         conversationScope.launch {
-            // Keep one consistent identity: every spoken answer uses the official
-            // KeuMusic ElevenLabs voice. Do not switch to Piper or Android TTS
-            // for short answers, because that makes the assistant sound like a
-            // different person between commands and general conversation.
-            try {
-                cloudTtsEngine.speak(
-                    text = answer,
-                    onStart = {
-                        voiceEngine.setOutputActive(true)
-                        onSpeakingChanged(true)
-                    },
-                    onDone = {
-                        voiceEngine.setOutputActive(false)
-                        onSpeakingChanged(false)
-                        voiceStatus = "Keu falou • voz oficial ElevenLabs"
-                    },
-                )
-            } catch (_: Exception) {
+            // Short acknowledgements use the bundled male pt-BR voice locally,
+            // avoiding a network round-trip. Longer conversational answers keep
+            // the official ElevenLabs voice.
+            val onStart = {
+                voiceEngine.setOutputActive(true)
+                onSpeakingChanged(true)
+            }
+            val onDone = {
                 voiceEngine.setOutputActive(false)
                 onSpeakingChanged(false)
-                voiceStatus = "A voz oficial KeuMusic está temporariamente indisponível. A resposta continua no histórico da conversa."
+            }
+            ttsEngine.stop()
+            cloudTtsEngine.stop()
+            if (offlineVoiceReady && answer.length <= 180) {
+                ttsEngine.speak(
+                    text = answer,
+                    onStart = onStart,
+                    onDone = {
+                        onDone()
+                        voiceStatus = "Keu respondeu • voz masculina offline"
+                    },
+                    onError = { detail ->
+                        onDone()
+                        voiceStatus = "A voz local falhou: ${detail.take(100)}"
+                    },
+                )
+            } else {
+                try {
+                    cloudTtsEngine.speak(
+                        text = answer,
+                        onStart = onStart,
+                        onDone = {
+                            onDone()
+                            voiceStatus = "Keu falou • voz oficial ElevenLabs"
+                        },
+                    )
+                } catch (_: Exception) {
+                    onDone()
+                    voiceStatus = "A voz oficial KeuMusic está temporariamente indisponível. A resposta continua no histórico da conversa."
+                }
             }
         }
     }
@@ -446,7 +471,7 @@ fun KeuMusicAiConversation(
                 "nao gostei dessa musica", "toca outra", "coloca outra"
             ).any(command::contains) -> {
                 onPlayNext()
-                speak(listOf("Beleza! Vamos para a próxima.", "Pode deixar, já estou trocando.", "Pronto! Próxima música na área.").random())
+                showMusicAction("Certo! A próxima música está sendo preparada. Aproveite o som. 🎵")
             }
             listOf(
                 "musica anterior", "volta a musica", "voltar musica", "faixa anterior",
@@ -454,7 +479,7 @@ fun KeuMusicAiConversation(
                 "volta pra musica anterior", "toca a anterior", "retrocede uma"
             ).any(command::contains) -> {
                 onPlayPrevious()
-                speak("Claro! Voltando para a música anterior.")
+                showMusicAction("Voltando para a faixa anterior. 🎵")
             }
             listOf(
                 "pausa", "pausar", "pause", "para a musica", "parar musica", "pode parar",
@@ -462,7 +487,7 @@ fun KeuMusicAiConversation(
                 "pausa ai", "pode pausar", "interrompe"
             ).any(command::contains) -> {
                 onPausePlayback()
-                speak("Tudo bem, pausei a música.")
+                showMusicAction("Reprodução pausada.")
             }
             listOf(
                 "continua", "continuar", "continue", "retoma", "retomar", "volta a tocar",
@@ -470,7 +495,7 @@ fun KeuMusicAiConversation(
                 "pode continuar", "retoma a musica", "volta a musica"
             ).any(command::contains) -> {
                 onResumePlayback()
-                speak("Pronto! A música está tocando novamente.")
+                showMusicAction("Reprodução retomada. Bom som! 🎵")
             }
             command.startsWith("toca ") || command == "toca" || command.startsWith("tocar ") ||
                 command.startsWith("quero tocar ") || command.startsWith("coloca ") ||
@@ -487,7 +512,7 @@ fun KeuMusicAiConversation(
                     .trim()
                 if (query.isNotBlank()) {
                     onVoiceSearch(query)
-                    speak("Certo! Vou procurar $query para você.")
+                    showMusicAction("Procurando $query. 🎵")
                 } else {
                     waitingForCommand = true
                     speak("Qual música ou artista você quer ouvir?")
