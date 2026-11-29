@@ -72,6 +72,7 @@ fun KeuMusicAiConversation(
     var isThinking by remember { mutableStateOf(false) }
     var input by rememberSaveable { mutableStateOf("") }
     var voiceReady by remember { mutableStateOf(false) }
+    var offlineVoiceReady by remember { mutableStateOf(false) }
     var systemTts by remember { mutableStateOf<TextToSpeech?>(null) }
     var systemTtsReady by remember { mutableStateOf(false) }
     var systemTtsInitFinished by remember { mutableStateOf(false) }
@@ -252,8 +253,21 @@ fun KeuMusicAiConversation(
         }
     }
 
-    // A voz oficial ElevenLabs é a primeira opção. O Piper local só é
-    // inicializado sob demanda se o Worker estiver indisponível.
+    // Prepare the bundled male pt-BR voice in the background. Once loaded,
+    // short command acknowledgements use it locally instead of waiting for a
+    // network round-trip to ElevenLabs.
+    LaunchedEffect(ttsEngine) {
+        try {
+            ttsEngine.initialize { message -> voiceStatus = message }
+            offlineVoiceReady = true
+            voiceStatus = "Voz masculina local do Keu pronta • respostas rápidas"
+        } catch (error: Exception) {
+            offlineVoiceReady = false
+            voiceStatus = "Voz local em preparação • a voz online continua disponível."
+        }
+    }
+
+    // The official ElevenLabs voice remains the preferred voice for longer answers.
     LaunchedEffect(cloudTtsEngine) {
         voiceReady = true
         voiceStatus = "Voz oficial KeuMusic pronta • conexão neural"
@@ -304,6 +318,45 @@ fun KeuMusicAiConversation(
 
     fun playAnswer(answer: String) {
         conversationScope.launch {
+            // Brief answers (especially player commands) are spoken by the
+            // bundled local voice for lower latency and offline reliability.
+            if (offlineVoiceReady && answer.length <= 180) {
+                ttsEngine.speak(
+                    text = answer,
+                    onStart = {
+                        voiceEngine.setOutputActive(true)
+                        onSpeakingChanged(true)
+                    },
+                    onDone = {
+                        voiceEngine.setOutputActive(false)
+                        onSpeakingChanged(false)
+                        voiceStatus = "Keu respondeu • voz masculina local rápida"
+                    },
+                    onError = { message ->
+                        voiceEngine.setOutputActive(false)
+                        onSpeakingChanged(false)
+                        voiceStatus = "Voz local indisponível ($message) • usando voz online."
+                        conversationScope.launch {
+                            try {
+                                cloudTtsEngine.speak(
+                                    text = answer,
+                                    onStart = {
+                                        voiceEngine.setOutputActive(true)
+                                        onSpeakingChanged(true)
+                                    },
+                                    onDone = {
+                                        voiceEngine.setOutputActive(false)
+                                        onSpeakingChanged(false)
+                                    },
+                                )
+                            } catch (_: Exception) {
+                                playSystemAnswer(answer)
+                            }
+                        }
+                    },
+                )
+                return@launch
+            }
             try {
                 cloudTtsEngine.speak(
                     text = answer,
