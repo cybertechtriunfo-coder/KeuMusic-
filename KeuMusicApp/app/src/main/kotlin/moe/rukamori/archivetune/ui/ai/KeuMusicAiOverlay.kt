@@ -48,6 +48,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.awaitPointerEventScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
@@ -180,7 +182,47 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
         }
 
         if (!dismissed && !videoPlaybackActive) {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(startX = avatarX, avatarY, avatarScale, expanded, controlsVisible) {
+                        var fingerWasDown = false
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val finger = event.changes.firstOrNull { it.pressed }
+                                if (finger == null) {
+                                    fingerWasDown = false
+                                } else {
+                                    val point = finger.position
+                                    val sizePx = (96f * avatarScale) * density
+                                    val left = if (avatarX.isNaN()) (maxWidthPx - sizePx - 14f * density).coerceAtLeast(0f) else avatarX
+                                    val top = if (avatarY.isNaN()) (maxHeightPx - sizePx - 14f * density).coerceAtLeast(0f) else avatarY
+                                    val insideAvatar = point.x in left..(left + sizePx) && point.y in top..(top + sizePx)
+                                    val controlsLeft = (left - 116f * density).coerceAtLeast(4f * density)
+                                    val controlsTop = top + sizePx * 0.22f
+                                    val insideAvatarControls = controlsVisible &&
+                                        point.x in controlsLeft..(controlsLeft + 78f * density) &&
+                                        point.y in controlsTop..(controlsTop + 40f * density)
+                                    val panelLeft = left.coerceIn(0f, (maxWidthPx - 260f * density).coerceAtLeast(0f))
+                                    val panelTop = (top - 310f * density).coerceAtLeast(8f * density)
+                                    val insideExpandedPanel = expanded &&
+                                        point.x in panelLeft..(panelLeft + 260f * density) &&
+                                        point.y in panelTop..(panelTop + 360f * density)
+                                    if (!insideAvatar && !insideAvatarControls && !insideExpandedPanel) {
+                                        gazeX = ((point.x - (left + sizePx / 2f)) / (maxWidthPx * 0.52f).coerceAtLeast(1f)).coerceIn(-1f, 1f)
+                                        gazeY = ((point.y - (top + sizePx / 2f)) / (maxHeightPx * 0.52f).coerceAtLeast(1f)).coerceIn(-1f, 1f)
+                                        if (!fingerWasDown) {
+                                            touchReaction = 4
+                                            touchSequence++
+                                        }
+                                    }
+                                    fingerWasDown = true
+                                }
+                            }
+                        }
+                    },
+            ) {
                 val avatarSize = (96f * avatarScale).dp
                 val density = androidx.compose.ui.platform.LocalDensity.current
                 val maxWidthPx = with(density) { maxWidth.toPx() }
@@ -280,12 +322,6 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                                         .coerceIn(0f, (maxWidthPx - avatarSizePx).coerceAtLeast(0f))
                                     avatarY = ((if (avatarY.isNaN()) startY else avatarY) + pan.y)
                                         .coerceIn(0f, (maxHeightPx - avatarSizePx).coerceAtLeast(0f))
-                                    val center = androidx.compose.ui.geometry.Offset(
-                                        centroid.x.coerceIn(0f, size.width.toFloat()),
-                                        centroid.y.coerceIn(0f, size.height.toFloat()),
-                                    )
-                                    gazeX = (center.x / size.width.coerceAtLeast(1) * 2f - 1f).coerceIn(-1f, 1f)
-                                    gazeY = (center.y / size.height.coerceAtLeast(1) * 2f - 1f).coerceIn(-1f, 1f)
                                 }
                             },
                         contentAlignment = Alignment.Center,
@@ -297,8 +333,8 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                             gazeX = gazeX,
                             gazeY = gazeY,
                             touchReaction = touchReaction,
-                            onTouch = { position, width, height, doubleTap ->
-                                reactToAvatarTouch(position, width, height, doubleTap)
+                            onTouch = { _, _, _, _ ->
+                                // Avatar tap only reveals controls; it is not a screen-gaze event.
                                 controlsVisible = !controlsVisible
                             },
                         )
