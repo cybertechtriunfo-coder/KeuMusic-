@@ -75,6 +75,9 @@ class PlayerViewModel @Inject constructor(
     private val playerConnection get() = connectionHolder.connection.value
     private val audioPlayer get() = playerConnection?.player
 
+    /** True while the dedicated video player exists, including minimized playback. */
+    fun hasActiveVideoPlayback(): Boolean = playerConnection?.service?.activeVideoPlayer != null
+
     fun currentVideoPlayer(videoId: String): ExoPlayer? =
         playerConnection?.service?.activeVideoPlayer
             ?.takeIf { it.currentMediaItem?.mediaId == videoId }
@@ -233,6 +236,19 @@ class PlayerViewModel @Inject constructor(
     // Единая точка входа для UI-действий шторки
     // ==========================================
     fun handleAction(action: PlayerAction) {
+        if (playerConnection?.isRadioPlayback() == true) {
+            when (action) {
+                is PlayerAction.Next, is PlayerAction.SkipNext -> {
+                    playerConnection?.skipToNextRadioStation()
+                    return
+                }
+                is PlayerAction.Previous, is PlayerAction.SkipPrevious -> {
+                    playerConnection?.skipToPreviousRadioStation()
+                    return
+                }
+                else -> Unit
+            }
+        }
         if (playerConnection?.service?.activeVideoPlayer != null) {
             when (action) {
                 is PlayerAction.Next, is PlayerAction.SkipNext -> {
@@ -536,11 +552,19 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun playNext() {
-        playbackStateHolder.playNext()
+        when {
+            playerConnection?.service?.activeVideoPlayer != null -> playerConnection?.playNextVideo()
+            playerConnection?.isRadioPlayback() == true -> playerConnection?.skipToNextRadioStation()
+            else -> playbackStateHolder.playNext()
+        }
     }
 
     fun playPrevious() {
-        playbackStateHolder.playPrevious()
+        when {
+            playerConnection?.service?.activeVideoPlayer != null -> playerConnection?.playPreviousVideo()
+            playerConnection?.isRadioPlayback() == true -> playerConnection?.skipToPreviousRadioStation()
+            else -> playbackStateHolder.playPrevious()
+        }
     }
 
     fun toggleShuffle() {

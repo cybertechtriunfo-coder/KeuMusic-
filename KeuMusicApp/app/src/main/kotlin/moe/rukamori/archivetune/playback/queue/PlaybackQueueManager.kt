@@ -198,6 +198,12 @@ internal class PlaybackQueueManager(
     )
 
     fun startRadioSeamlessly() = automixController.startRadioSeamlessly()
+
+    /** Keeps the queue orchestrator in sync while a non-library source owns the shared player. */
+    fun setExternalPlaybackQueue(queue: Queue, title: String?) {
+        queueDelegate.currentQueue = queue
+        queueDelegate.queueTitle = title
+    }
     fun clearAutomix() = automixController.clearAutomix()
     fun clearQueue() = queueMutationCommands.clearQueue()
     fun onInfiniteQueueDisabled() = automixController.onInfiniteQueueDisabled()

@@ -1,9 +1,12 @@
 /*
- * KeuMusic AI | Experimental visual assistant
- * The overlay is intentionally local-only in this first milestone.
+ * KeuMusic (2026) | Modified work by MuwMix
+ * KeuMusic IA | Floating holographic companion
+ * GPL-3.0 License
  */
 package moe.rukamori.archivetune.ui.ai
 
+import android.net.Uri
+import androidx.navigation.NavHostController
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -12,371 +15,478 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.IntOffset
-import kotlin.math.roundToInt
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import moe.rukamori.archivetune.ui.PlayerViewModel
+import kotlin.math.roundToInt
 
 private val AiCyan = Color(0xFF55E9FF)
 private val AiBlue = Color(0xFF438BFF)
 private val AiPurple = Color(0xFF9B72FF)
-private val AiPanel = Color(0xE9081020)
+private val AiPanel = Color(0xF20A1428)
 
 @Composable
-fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
+fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel, navController: NavHostController) {
     val context = LocalContext.current
     var expanded by rememberSaveable { mutableStateOf(false) }
     var dismissed by rememberSaveable { mutableStateOf(false) }
+    var controlsVisible by rememberSaveable { mutableStateOf(false) }
     var showIntro by rememberSaveable { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        val introPreferences = context.getSharedPreferences("keumusic_ai_runtime", android.content.Context.MODE_PRIVATE)
-        if (!introPreferences.getBoolean("welcome_presented", false)) {
-            introPreferences.edit().putBoolean("welcome_presented", true).apply()
-            showIntro = true
-            expanded = true
-        }
-    }
     var aiSpeaking by rememberSaveable { mutableStateOf(false) }
-    var voiceStatus by rememberSaveable { mutableStateOf("Preparando microfone e reconhecimento de voz...") }
+    var voiceStatus by rememberSaveable { mutableStateOf("Preparando a voz e o reconhecimento do Keu...") }
     var lastTranscript by rememberSaveable { mutableStateOf("") }
+    var assistantMessage by rememberSaveable { mutableStateOf("") }
+    var bubbleMessage by rememberSaveable { mutableStateOf("") }
     var avatarX by rememberSaveable { mutableFloatStateOf(Float.NaN) }
     var avatarY by rememberSaveable { mutableFloatStateOf(Float.NaN) }
-    // When the user closes the assistant, stop composing its animation loop
-    // so the hidden overlay does not keep consuming frames in the background.
-    if (dismissed) return
+    var avatarScale by rememberSaveable { mutableFloatStateOf(1f) }
+    var videoPlaybackActive by remember { mutableStateOf(false) }
+    var voiceListening by rememberSaveable { mutableStateOf(false) }
+    var voiceMuted by rememberSaveable { mutableStateOf(false) }
+    var voiceToggleRequest by rememberSaveable { mutableStateOf(0) }
+    var gazeX by remember { mutableFloatStateOf(0f) }
+    var gazeY by remember { mutableFloatStateOf(0f) }
+    var touchReaction by remember { mutableStateOf(0) }
+    var touchSequence by remember { mutableStateOf(0) }
 
-    val transition = rememberInfiniteTransition(label = "keumusicAiPulse")
-    val pulse by transition.animateFloat(
-        initialValue = 0.42f,
-        targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(animation = tween(1700)),
-        label = "keumusicAiPulseAlpha",
-    )
+    LaunchedEffect(touchSequence) {
+        if (touchSequence > 0) {
+            delay(1_900)
+            touchReaction = 0
+            gazeX = 0f
+            gazeY = 0f
+        }
+    }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val density = LocalDensity.current
-        val avatarSize = 76.dp
-        val margin = 18.dp
-        val maxWidthPx = with(density) { maxWidth.toPx() }
-        val maxHeightPx = with(density) { maxHeight.toPx() }
-        val avatarSizePx = with(density) { avatarSize.toPx() }
-        val marginPx = with(density) { margin.toPx() }
-        val startX = if (avatarX.isNaN()) (maxWidthPx - avatarSizePx - marginPx).coerceAtLeast(0f) else avatarX
-        val startY = if (avatarY.isNaN()) (maxHeightPx - avatarSizePx - with(density) { 22.dp.toPx() }).coerceAtLeast(0f) else avatarY
-        Column(
-                modifier = (if (expanded) Modifier
-                    .fillMaxWidth(0.92f)
-                    .fillMaxHeight(0.78f)
-                    .padding(end = 14.dp, bottom = 18.dp)
-                    .heightIn(min = 420.dp, max = (maxHeight - 24.dp).coerceAtLeast(420.dp))
-                    .verticalScroll(rememberScrollState())
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                Color(0xF20A1428),
-                                Color(0xE9101732),
-                                Color(0xE90B2030),
-                            ),
-                        ),
-                    )
-                    .border(1.dp, AiCyan.copy(alpha = 0.52f), RoundedCornerShape(28.dp))
-                    .padding(16.dp) else Modifier.size(0.dp).alpha(0f).clipToBounds()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (expanded) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "KEUMUSIC AI",
-                            color = AiCyan,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.10f))
-                            .clickable { expanded = false },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "−",
-                            color = Color.White,
-                            style = MaterialTheme.typography.headlineMedium,
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.10f))
-                            .clickable { dismissed = true; expanded = false },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "×",
-                            color = Color.White,
-                            style = MaterialTheme.typography.headlineMedium,
-                        )
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 300.dp, max = 320.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(Color(0x8A06101F)),
-                ) {
-                    MatrixGrid(modifier = Modifier.matchParentSize(), pulse = pulse)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        HologramFace(size = 248.dp, pulse = pulse, speaking = aiSpeaking)
-                        Text(
-                            text = voiceStatus,
-                            color = AiCyan.copy(alpha = 0.95f),
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = if (lastTranscript.isBlank()) "Fale naturalmente com o Keu. Você também pode dizer: próxima música, música anterior, pausar ou continuar." else "Você disse: $lastTranscript",
-                            color = Color.White.copy(alpha = 0.9f),
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-
-                }
+    fun reactToAvatarTouch(position: Offset, width: Float, height: Float, doubleTap: Boolean = false) {
+        if (width <= 0f || height <= 0f) return
+        gazeX = ((position.x / width) * 2f - 1f).coerceIn(-1f, 1f)
+        gazeY = ((position.y / height) * 2f - 1f).coerceIn(-1f, 1f)
+        if (doubleTap) {
+            voiceMuted = !voiceMuted
+            bubbleMessage = if (voiceMuted) "Voz silenciada" else "Voz reativada"
+            touchReaction = 0
+        } else {
+            touchReaction = when {
+                position.y / height < 0.34f -> 1
+                position.y / height > 0.68f -> 3
+                position.x / width < 0.34f || position.x / width > 0.66f -> 2
+                else -> 4
             }
-        // Keep the voice assistant alive without showing the legacy experimental chat controls.
-        Box(modifier = Modifier.size(1.dp).alpha(0f).clipToBounds()) {
+        }
+        touchSequence++
+    }
+
+    LaunchedEffect(Unit) {
+        val preferences = context.getSharedPreferences("keumusic_ai_runtime", android.content.Context.MODE_PRIVATE)
+        if (!preferences.getBoolean("welcome_presented", false)) {
+            preferences.edit().putBoolean("welcome_presented", true).apply()
+            showIntro = true
+        }
+    }
+
+    // The video player is hosted separately from navigation. Poll its actual active
+    // instance so the avatar, emotion glyph and speech bubble disappear even when
+    // the player has been minimized into its compact mode.
+    LaunchedEffect(playerViewModel) {
+        while (true) {
+            videoPlaybackActive = playerViewModel.hasActiveVideoPlayback()
+            delay(250)
+        }
+    }
+
+    LaunchedEffect(controlsVisible) {
+        if (controlsVisible) {
+            delay(2_800)
+            controlsVisible = false
+        }
+    }
+
+    LaunchedEffect(assistantMessage) {
+        if (assistantMessage.isNotBlank()) {
+            bubbleMessage = assistantMessage
+            delay(6_500)
+            if (bubbleMessage == assistantMessage) bubbleMessage = ""
+        }
+    }
+    LaunchedEffect(lastTranscript) {
+        val reactionTranscript = lastTranscript
+        if (reactionTranscript.isNotBlank()) {
+            delay(2_600)
+            if (lastTranscript == reactionTranscript) lastTranscript = ""
+        }
+    }
+
+
+    val transition = rememberInfiniteTransition(label = "keuHologramPulse")
+    val pulse by transition.animateFloat(
+        initialValue = 0.48f,
+        targetValue = 0.96f,
+        animationSpec = infiniteRepeatable(animation = tween(1_650)),
+        label = "keuHologramPulseAlpha",
+    )
+    // Keep the voice engine mounted while suppressing every visual element during video.
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.size(1.dp)) {
             KeuMusicAiConversation(
                 onSpeakingChanged = { aiSpeaking = it },
                 onStatusChanged = { voiceStatus = it },
                 onTranscriptChanged = { lastTranscript = it },
+                onAssistantMessageChanged = { assistantMessage = it },
                 onPlayNext = playerViewModel::playNext,
                 onPlayPrevious = playerViewModel::playPrevious,
                 onPausePlayback = playerViewModel::pausePlayback,
                 onResumePlayback = playerViewModel::resumePlayback,
                 onVoiceSearch = playerViewModel::playFromVoiceSearch,
+                onOpenRadio = { stationQuery ->
+                    val query = stationQuery?.let { "&query=${Uri.encode(it)}" }.orEmpty()
+                    navController.navigate("radio_keumusic_top?autoplay=true$query") {
+                        launchSingleTop = true
+                    }
+                },
+                voiceMuted = voiceMuted,
                 onToggleShuffle = playerViewModel::toggleShuffle,
                 onToggleRepeat = playerViewModel::toggleRepeat,
                 startWithWelcome = showIntro,
+                voiceToggleRequest = voiceToggleRequest,
+                onVoiceListeningChanged = { voiceListening = it },
+                onNavigate = { route ->
+                    if (route == "radio_keumusic_top") {
+                        navController.navigate("radio_keumusic_top?autoplay=true") { launchSingleTop = true }
+                    } else {
+                        navController.navigate(route) { launchSingleTop = true }
+                    }
+                },
             )
         }
-        if (!expanded) {
-            Box(
+
+        if (!dismissed && !videoPlaybackActive) {
+            BoxWithConstraints(
                 modifier = Modifier
-                    .offset { IntOffset(startX.roundToInt(), startY.roundToInt()) }
-                    .size(avatarSize)
-                    .pointerInput(maxWidth, maxHeight) {
-                        detectDragGestures(
-                            onDrag = { change, dragAmount ->
-                                change.consume()
-                                avatarX = ((if (avatarX.isNaN()) startX else avatarX) + dragAmount.x).coerceIn(0f, (maxWidthPx - avatarSizePx).coerceAtLeast(0f))
-                                avatarY = ((if (avatarY.isNaN()) startY else avatarY) + dragAmount.y).coerceIn(0f, (maxHeightPx - avatarSizePx).coerceAtLeast(0f))
+                    .fillMaxSize()
+
+            ) {
+                val avatarSize = (96f * avatarScale).dp
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                val maxWidthPx = with(density) { maxWidth.toPx() }
+                val maxHeightPx = with(density) { maxHeight.toPx() }
+                val avatarSizePx = with(density) { avatarSize.toPx() }
+                val marginPx = with(density) { 14.dp.toPx() }
+                val startX = if (avatarX.isNaN()) (maxWidthPx - avatarSizePx - marginPx).coerceAtLeast(0f) else avatarX
+                val startY = if (avatarY.isNaN()) (maxHeightPx - avatarSizePx - marginPx).coerceAtLeast(0f) else avatarY
+                val emotion = remember(aiSpeaking, voiceStatus, lastTranscript, assistantMessage, bubbleMessage) {
+                    val moodText = (assistantMessage + " " + bubbleMessage + " " + lastTranscript).lowercase()
+                    val detectedMood = when {
+                        listOf("sinto muito", "lamento", "triste", "infelizmente", "me desculpa", "que pena").any(moodText::contains) -> KeuEmotion.SAD
+                        listOf("com raiva", "irritado", "irritante", "absurdo", "não aceito", "nao aceito", "inaceitável", "inaceitavel").any(moodText::contains) -> KeuEmotion.ANGRY
+                        listOf("parabéns", "parabens", "que ótimo", "que otimo", "excelente", "adorei", "fico feliz", "obrigado", "obrigada", "legal", "perfeito").any(moodText::contains) -> KeuEmotion.HAPPY
+                        moodText.contains("?") || listOf("vou verificar", "deixe-me pensar", "vamos analisar").any(moodText::contains) -> KeuEmotion.THINKING
+                        else -> KeuEmotion.CALM
+                    }
+                    when {
+                        aiSpeaking && detectedMood != KeuEmotion.CALM -> detectedMood
+                        aiSpeaking -> KeuEmotion.SPEAKING
+                        voiceStatus.contains("pens", true) || voiceStatus.contains("analis", true) -> KeuEmotion.THINKING
+                        voiceStatus.contains("escut", true) || voiceStatus.contains("microfone", true) -> KeuEmotion.LISTENING
+                        else -> detectedMood
+                    }
+                }
+
+                if (expanded) {
+                    val expandedX = startX.coerceIn(0f, (maxWidthPx - with(density) { 260.dp.toPx() }).coerceAtLeast(0f))
+                    Column(
+                        modifier = Modifier
+                            .offset { IntOffset(expandedX.roundToInt(), (startY - with(density) { 310.dp.toPx() }).coerceAtLeast(8.dp.toPx(density)).roundToInt()) }
+                            .widthIn(min = 224.dp, max = 260.dp)
+                            .shadow(22.dp, RoundedCornerShape(24.dp))
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(Brush.linearGradient(listOf(AiPanel, Color(0xF20D2038), Color(0xF20A1228))))
+                            .border(1.dp, AiCyan.copy(alpha = 0.58f), RoundedCornerShape(24.dp))
+                            .padding(12.dp)
+                            .pointerInput(maxWidth, maxHeight) {
+                                detectDragGestures { change, dragAmount ->
+                                    change.consume()
+                                    avatarX = ((if (avatarX.isNaN()) startX else avatarX) + dragAmount.x)
+                                        .coerceIn(0f, (maxWidthPx - with(density) { 260.dp.toPx() }).coerceAtLeast(0f))
+                                    avatarY = ((if (avatarY.isNaN()) startY else avatarY) + dragAmount.y)
+                                        .coerceIn(with(density) { 318.dp.toPx() }, maxHeightPx)
+                                }
+                            },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "KEU",
+                                modifier = Modifier.weight(1f),
+                                color = AiCyan,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            MiniControl(if (voiceListening) "Ⅱ" else "MIC") { voiceToggleRequest++ }
+                            MiniControl("⌄") { expanded = false }
+                            MiniControl("×") { dismissed = true; expanded = false }
+                        }
+                        HologramFace(
+                            size = (154f * avatarScale).dp,
+                            pulse = pulse,
+                            speaking = aiSpeaking,
+                            muted = voiceMuted,
+                            emotion = emotion,
+                            gazeX = gazeX,
+                            gazeY = gazeY,
+                            touchReaction = touchReaction,
+                            onTouch = { position, width, height, doubleTap ->
+                                reactToAvatarTouch(position, width, height, doubleTap)
+                            },
+                        )
+                        if (controlsVisible) {
+                            Text(
+                                text = voiceStatus,
+                                color = AiCyan.copy(alpha = 0.95f),
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (bubbleMessage.isNotBlank()) {
+                            Text(
+                                text = "${when (emotion) { KeuEmotion.HAPPY -> "😊"; KeuEmotion.THINKING -> "🤔"; KeuEmotion.LISTENING -> "👂"; KeuEmotion.SPEAKING -> "💬"; KeuEmotion.SAD -> "🥺"; KeuEmotion.ANGRY -> "😠"; else -> "💙" }} $bubbleMessage",
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(Color(0xB51A4260))
+                                    .padding(10.dp),
+                                color = Color.White,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 4,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .offset { IntOffset(startX.roundToInt(), startY.roundToInt()) }
+                            .size(avatarSize)
+                            .pointerInput(maxWidth, maxHeight, avatarSize, avatarScale) {
+                                detectTransformGestures { centroid, pan, zoom, _ ->
+                                    avatarScale = (avatarScale * zoom).coerceIn(0.65f, 2.1f)
+                                    avatarX = ((if (avatarX.isNaN()) startX else avatarX) + pan.x)
+                                        .coerceIn(0f, (maxWidthPx - avatarSizePx).coerceAtLeast(0f))
+                                    avatarY = ((if (avatarY.isNaN()) startY else avatarY) + pan.y)
+                                        .coerceIn(0f, (maxHeightPx - avatarSizePx).coerceAtLeast(0f))
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        HologramFace(
+                            size = avatarSize,
+                            pulse = pulse,
+                            speaking = aiSpeaking,
+                            muted = voiceMuted,
+                            emotion = emotion,
+                            gazeX = gazeX,
+                            gazeY = gazeY,
+                            touchReaction = touchReaction,
+                            onTouch = { position, width, height, doubleTap ->
+                                if (doubleTap) reactToAvatarTouch(position, width, height, true)
+                                else controlsVisible = !controlsVisible
                             },
                         )
                     }
-                    .clickable { expanded = true },
-                contentAlignment = Alignment.Center,
-            ) {
-                // Temporary holographic face; this will be replaced by the final animated avatar asset.
-                HologramFace(size = avatarSize, pulse = pulse, speaking = aiSpeaking)
+
+                    if (controlsVisible) {
+                        Row(
+                            modifier = Modifier.offset {
+                                IntOffset((startX - with(density) { 116.dp.toPx() }).coerceAtLeast(4.dp.toPx(density)).roundToInt(), (startY + avatarSizePx * 0.22f).roundToInt())
+                            },
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            MiniControl("Abrir") { expanded = true; controlsVisible = false }
+                            MiniControl("×") { dismissed = true; controlsVisible = false }
+                        }
+                    }
+
+                    if (bubbleMessage.isNotBlank()) {
+                        Column(
+                            modifier = Modifier
+                                .offset {
+                                    IntOffset(
+                                        (startX - with(density) { 110.dp.toPx() }).coerceAtLeast(4.dp.toPx(density)).roundToInt(),
+                                        (startY - with(density) { 86.dp.toPx() }).coerceAtLeast(4.dp.toPx(density)).roundToInt(),
+                                    )
+                                }
+                                .widthIn(max = 224.dp)
+                                .shadow(12.dp, RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xE910263D))
+                                .border(1.dp, AiCyan.copy(alpha = 0.52f), RoundedCornerShape(16.dp))
+                                .padding(horizontal = 11.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                "${when (emotion) { KeuEmotion.HAPPY -> "😊"; KeuEmotion.THINKING -> "🤔"; KeuEmotion.LISTENING -> "👂"; KeuEmotion.SPEAKING -> "💬"; KeuEmotion.SAD -> "🥺"; KeuEmotion.ANGRY -> "😠"; else -> "💙" }} $bubbleMessage",
+                                color = Color.White,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    } else if (emotion == KeuEmotion.HAPPY || emotion == KeuEmotion.THINKING) {
+                        EmotionGlyph(
+                            modifier = Modifier.offset {
+                                IntOffset(
+                                    (startX + avatarSizePx * 0.62f).roundToInt(),
+                                    (startY - with(density) { 19.dp.toPx() }).coerceAtLeast(0f).roundToInt(),
+                                )
+                            },
+                            emotion = emotion,
+                            pulse = pulse,
+                        )
+                    }
+                }
             }
         }
     }
 }
 
-@Composable
-private fun MatrixGrid(modifier: Modifier = Modifier, pulse: Float) {
-    Canvas(modifier = modifier) {
-        val gap = 30.dp.toPx()
-        var x = 0f
-        while (x <= size.width) {
-            drawLine(AiCyan.copy(alpha = 0.10f * pulse), androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), strokeWidth = 1.dp.toPx())
-            x += gap
-        }
-        var y = 0f
-        while (y <= size.height) {
-            drawLine(AiBlue.copy(alpha = 0.08f * pulse), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), strokeWidth = 1.dp.toPx())
-            y += gap
-        }
-        for (index in 0..11) {
-            val dotX = (index * 71f + 23f) % size.width
-            val dotY = (index * 43f + 17f) % size.height
-            drawCircle(AiCyan.copy(alpha = 0.34f * pulse), radius = 1.8.dp.toPx(), center = androidx.compose.ui.geometry.Offset(dotX, dotY))
-        }
-        drawCircle(AiPurple.copy(alpha = 0.18f * pulse), radius = minOf(size.width, size.height) * 0.42f, center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f), style = Stroke(width = 1.dp.toPx()))
-    }
-}
+private enum class KeuEmotion { CALM, HAPPY, THINKING, LISTENING, SPEAKING, SAD, ANGRY }
 
 @Composable
-private fun HologramFace(size: Dp, pulse: Float, speaking: Boolean = false) {
+private fun MiniControl(label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .size(size)
+            .padding(start = 4.dp)
+            .size(30.dp)
             .clip(CircleShape)
-            .background(
-                Brush.radialGradient(
-                    listOf(Color(0xFF164A68), Color(0xFF10233F), Color(0xFF050B18)),
-                ),
-            )
-            .border(1.4.dp, AiCyan.copy(alpha = pulse), CircleShape),
+            .background(Color.White.copy(alpha = 0.12f))
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.fillMaxSize().padding(size * 0.035f)) {
-            val w = this.size.width
-            val h = this.size.height
-            val cx = w / 2f
-            val glow = AiCyan.copy(alpha = 0.55f * pulse)
-
-            // Holographic shoulders and chest plate.
-            val torso = androidx.compose.ui.graphics.Path().apply {
-                moveTo(w * 0.13f, h * 0.94f)
-                lineTo(w * 0.20f, h * 0.77f)
-                lineTo(w * 0.37f, h * 0.68f)
-                lineTo(w * 0.63f, h * 0.68f)
-                lineTo(w * 0.80f, h * 0.77f)
-                lineTo(w * 0.87f, h * 0.94f)
-                close()
-            }
-            drawPath(torso, Color(0xFF163A58).copy(alpha = 0.92f))
-            drawPath(torso, glow, style = Stroke(width = 2.dp.toPx()))
-            drawLine(AiBlue.copy(alpha = 0.8f), Offset(w * 0.30f, h * 0.84f), Offset(w * 0.70f, h * 0.84f), 1.5.dp.toPx())
-
-            // Neck and angular cybernetic helmet.
-            drawRoundRect(
-                Color(0xFF397A9B),
-                topLeft = Offset(w * 0.40f, h * 0.62f),
-                size = androidx.compose.ui.geometry.Size(w * 0.20f, h * 0.17f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.04f),
-            )
-            val helmet = androidx.compose.ui.graphics.Path().apply {
-                moveTo(cx, h * 0.08f)
-                lineTo(w * 0.76f, h * 0.20f)
-                lineTo(w * 0.81f, h * 0.49f)
-                lineTo(w * 0.68f, h * 0.68f)
-                lineTo(w * 0.32f, h * 0.68f)
-                lineTo(w * 0.19f, h * 0.49f)
-                lineTo(w * 0.24f, h * 0.20f)
-                close()
-            }
-            drawPath(helmet, Brush.linearGradient(listOf(Color(0xFFB8F4FF), Color(0xFF3C789D), Color(0xFF17314F))))
-            drawPath(helmet, AiCyan.copy(alpha = pulse), style = Stroke(width = 2.2.dp.toPx()))
-
-            // Forehead visor and side armor.
-            drawRoundRect(
-                Color(0xFF10243B),
-                topLeft = Offset(w * 0.25f, h * 0.25f),
-                size = androidx.compose.ui.geometry.Size(w * 0.50f, h * 0.19f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.07f),
-            )
-            drawLine(glow, Offset(w * 0.29f, h * 0.30f), Offset(w * 0.71f, h * 0.30f), 1.dp.toPx())
-            drawRoundRect(AiBlue, Offset(w * 0.16f, h * 0.34f), androidx.compose.ui.geometry.Size(w * 0.10f, h * 0.20f), androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()))
-            drawRoundRect(AiBlue, Offset(w * 0.74f, h * 0.34f), androidx.compose.ui.geometry.Size(w * 0.10f, h * 0.20f), androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()))
-
-            // Expressive cyan eyes.
-            val eyeY = h * 0.49f
-            drawRoundRect(
-                AiCyan.copy(alpha = 0.95f),
-                Offset(w * 0.32f, eyeY),
-                androidx.compose.ui.geometry.Size(w * 0.15f, h * 0.035f),
-                androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()),
-            )
-            drawRoundRect(
-                AiCyan.copy(alpha = 0.95f),
-                Offset(w * 0.53f, eyeY),
-                androidx.compose.ui.geometry.Size(w * 0.15f, h * 0.035f),
-                androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()),
-            )
-            drawCircle(AiCyan.copy(alpha = 0.25f * pulse), w * 0.13f, Offset(w * 0.395f, eyeY))
-            drawCircle(AiCyan.copy(alpha = 0.25f * pulse), w * 0.605f, Offset(w * 0.605f, eyeY))
-
-            // Mouth plate animates only while the voice engine is speaking.
-            drawRoundRect(
-                Color(0xFF071525),
-                Offset(w * 0.39f, h * 0.57f),
-                androidx.compose.ui.geometry.Size(w * 0.22f, if (speaking) h * 0.075f else h * 0.025f),
-                androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()),
-            )
-            if (speaking) {
-                drawRoundRect(glow, Offset(w * 0.42f, h * 0.59f), androidx.compose.ui.geometry.Size(w * 0.16f, h * 0.025f), androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
-            } else {
-                drawLine(glow, Offset(w * 0.43f, h * 0.585f), Offset(w * 0.57f, h * 0.585f), 1.dp.toPx())
-            }
-
-            // Antenna, cheek vents and floating scan lines.
-            drawLine(glow, Offset(cx, h * 0.02f), Offset(cx, h * 0.085f), 2.dp.toPx())
-            drawCircle(AiCyan.copy(alpha = pulse), w * 0.025f, Offset(cx, h * 0.02f))
-            repeat(3) { index ->
-                val y = h * (0.70f + index * 0.035f)
-                drawLine(AiCyan.copy(alpha = 0.28f * pulse), Offset(w * 0.34f, y), Offset(w * 0.66f, y), 1.dp.toPx())
-            }
-        }
-        // Subtle hologram rings make the face legible at the minimized size too.
-        Canvas(Modifier.fillMaxSize()) {
-            drawCircle(
-                AiCyan.copy(alpha = 0.16f * pulse),
-                radius = minOf(this.size.width, this.size.height) * 0.47f,
-                style = Stroke(width = 1.dp.toPx()),
-            )
-        }
+        Text(label, color = Color.White, style = MaterialTheme.typography.titleMedium)
     }
 }
+
+@Composable
+private fun EmotionGlyph(modifier: Modifier = Modifier, emotion: KeuEmotion, pulse: Float) {
+    Canvas(modifier.size(34.dp)) {
+        val center = Offset(size.width / 2f, size.height / 2f)
+        drawCircle(Color(0xE9102B43), radius = size.minDimension * 0.48f, center = center)
+        drawCircle(AiCyan.copy(alpha = pulse), radius = size.minDimension * 0.46f, center = center, style = Stroke(width = 1.4.dp.toPx()))
+        val eyeY = size.height * 0.40f
+        val eyeWidth = size.width * 0.12f
+        drawCircle(AiCyan, eyeWidth, Offset(size.width * 0.36f, eyeY))
+        drawCircle(AiCyan, eyeWidth, Offset(size.width * 0.64f, eyeY))
+        val mouth = Path().apply {
+            when (emotion) {
+                KeuEmotion.HAPPY -> {
+                    moveTo(size.width * 0.32f, size.height * 0.59f)
+                    quadraticTo(size.width * 0.5f, size.height * 0.82f, size.width * 0.68f, size.height * 0.59f)
+                }
+                KeuEmotion.THINKING -> {
+                    moveTo(size.width * 0.38f, size.height * 0.65f)
+                    lineTo(size.width * 0.62f, size.height * 0.65f)
+                }
+                KeuEmotion.LISTENING -> {
+                    moveTo(size.width * 0.36f, size.height * 0.63f)
+                    quadraticTo(size.width * 0.5f, size.height * 0.54f, size.width * 0.64f, size.height * 0.63f)
+                }
+                KeuEmotion.SPEAKING -> {
+                    moveTo(size.width * 0.39f, size.height * 0.57f)
+                    quadraticTo(size.width * 0.5f, size.height * 0.78f, size.width * 0.61f, size.height * 0.57f)
+                }
+                KeuEmotion.SAD -> {
+                    moveTo(size.width * 0.32f, size.height * 0.70f)
+                    quadraticTo(size.width * 0.5f, size.height * 0.48f, size.width * 0.68f, size.height * 0.70f)
+                }
+                KeuEmotion.ANGRY -> {
+                    moveTo(size.width * 0.34f, size.height * 0.66f)
+                    lineTo(size.width * 0.66f, size.height * 0.66f)
+                }
+                KeuEmotion.CALM -> {
+                    moveTo(size.width * 0.38f, size.height * 0.64f)
+                    lineTo(size.width * 0.62f, size.height * 0.64f)
+                }
+            }
+        }
+        drawPath(mouth, AiCyan, style = Stroke(width = 1.8.dp.toPx()))
+    }
+}
+
+@Composable
+private fun HologramFace(
+    size: Dp,
+    pulse: Float,
+    speaking: Boolean,
+    muted: Boolean,
+    emotion: KeuEmotion,
+    gazeX: Float,
+    gazeY: Float,
+    touchReaction: Int,
+    onTouch: (Offset, Float, Float, Boolean) -> Unit,
+) {
+    // Use the user's supplied silver robot head as Keu's permanent face.
+    // Preserve tap/double-tap reactions and the existing draggable/zoomable host.
+    Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
+        KeuRobotAvatar(
+            size = size,
+            speaking = speaking,
+            muted = muted,
+            listening = emotion == KeuEmotion.LISTENING,
+            emotion = emotion.ordinal,
+            pulse = pulse,
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(size) {
+                    detectTapGestures(
+                        onTap = { onTouch(it, this.size.width.toFloat(), this.size.height.toFloat(), false) },
+                        onDoubleTap = { onTouch(it, this.size.width.toFloat(), this.size.height.toFloat(), true) },
+                    )
+                },
+        )
+    }
+}
+
+private fun Dp.toPx(density: androidx.compose.ui.unit.Density): Float = with(density) { this@toPx.toPx() }

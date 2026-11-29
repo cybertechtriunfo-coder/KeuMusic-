@@ -8,6 +8,8 @@ import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.first
 import moe.rukamori.archivetune.constants.AiApiKeyKey
 import moe.rukamori.archivetune.constants.AiCustomEndpointKey
@@ -64,27 +66,63 @@ object KeuMusicAiBrain {
             addBackup(AiProvider.OPENROUTER, preferences[KeuAiOpenRouterApiKeyKey])
         }
 
-        if (candidates.isEmpty()) return@withContext offlineReply(question)
-
-        val history = recentHistory.takeLast(10).joinToString("\n")
+        val history = recentHistory.takeLast(5).joinToString("\n")
+        val appMap = """
+            MAPA VERIFICADO DO APLICATIVO KEUMUSIC:
+            - Início/Explorar: tela inicial para descobrir conteúdo e atalhos.
+            - Busca: pesquisa de músicas e conteúdo online.
+            - Biblioteca: coleção pessoal, playlists e álbuns.
+            - Músicas locais: arquivos de áudio do aparelho.
+            - Rádio KeuMusic Top: estações e reprodução de rádio ao vivo.
+            - Keu Tube: área de vídeos.
+            - Keu TV 90: área de TV.
+            - Gêneros e humores: descoberta por estilo e estado de espírito.
+            - Lançamentos, Charts, Notícias, Histórico, Estatísticas e Conta: áreas próprias do aplicativo.
+            - Configurações: preferências e integrações do app.
+            O app também possui controles de reprodução, fila, aleatório e repetição.
+            Não invente botões, telas ou configurações que não estejam neste mapa. Se uma função específica não estiver confirmada,
+            explique isso com honestidade e oriente o usuário para a área mais próxima. Quando pedirem para abrir uma área,
+            o app tenta navegar localmente; não diga que abriu se o comando não tiver sido executado.
+        """.trimIndent()
+        val contextualQuestion = "Contexto do KeuMusic:\n$appMap\nPedido do usuário: $question"
         val systemPrompt = """
             Você é KeuMusic, também chamado de Keu, o assistente virtual masculino do aplicativo KeuMusic.
             Você foi criado por Cleudeson Soares, idealizador do KeuMusic.
-            Converse naturalmente em português brasileiro, como um assistente prestativo, simpático,
-            seguro e objetivo. Responda perguntas gerais, explique assuntos e mantenha o contexto
-            recente da conversa. Não diga que é humano. Não invente ações executadas no aplicativo.
-            Quando o usuário pedir controle musical, explique ou solicite o comando específico caso
-            não tenha sido executado pelo player. Responda em texto simples, sem markdown, emojis
-            excessivos ou cabeçalhos, pois sua resposta será falada em voz alta.
+            Converse naturalmente em português brasileiro, com simpatia e objetividade. Responda
+            perguntas gerais e mantenha o contexto recente. Não diga que é humano nem invente ações.
+            Seja orientado a ações: quando o usuário pedir para tocar música, não faça uma sequência de perguntas
+            sobre cantor, faixa ou biografia. Se não houver título ou artista, sugira uma escolha popular ou peça
+            no máximo uma informação essencial. Seja breve e não repita perguntas já respondidas.
+            Comandos musicais e navegação do aplicativo são executados localmente quando disponíveis.
+            Use o mapa verificado do KeuMusic fornecido no contexto; não invente funcionalidades.
+            Responda em texto simples,
+            normalmente em 1 a 3 frases curtas, sem introduções longas, markdown ou emojis excessivos,
+            pois a resposta será falada em voz alta.
         """.trimIndent()
         val userPrompt = buildString {
             if (history.isNotBlank()) append("Histórico recente da mesma conversa:\n").append(history).append("\n")
-            append("Usuário: ").append(question)
+            append("Usuário: ").append(contextualQuestion)
         }
 
         val failures = mutableListOf<String>()
         var lastError: Exception? = null
-        for (candidate in candidates) {
+        try {
+        withTimeout(50_000L) {
+        // Always try the KeuMusic central brain first. The Worker keeps provider
+        // credentials server-side, so users do not need to select a provider or
+        // paste API keys into the app. Configured providers remain as automatic backup.
+        try {
+            val centralAnswer = AiTextService.completeCentral(contextualQuestion, recentHistory).trim()
+            if (centralAnswer.isNotBlank()) return@withTimeout centralAnswer
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            failures += "KeuMusic IA central: ${error.message.orEmpty().take(100)}"
+        }
+
+        if (candidates.isEmpty()) return@withTimeout offlineReply(question)
+
+        for (candidate in candidates.take(3)) {
             val cooldownKey = "until_${candidate.provider.name}"
             val cooldownUntil = context.getSharedPreferences(FailoverPrefs, Context.MODE_PRIVATE)
                 .getLong(cooldownKey, 0L)
@@ -104,12 +142,12 @@ object KeuMusicAiBrain {
                     systemPrompt = systemPrompt,
                     userPrompt = userPrompt,
                     temperature = 0.55,
-                    maxTokens = 900,
+                    maxTokens = 420,
                 ).trim()
                 if (answer.isBlank()) throw AiServiceException("A inteligência retornou uma resposta vazia.")
                 context.getSharedPreferences(FailoverPrefs, Context.MODE_PRIVATE)
                     .edit().remove(cooldownKey).apply()
-                return@withContext answer
+                return@withTimeout answer
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -127,11 +165,15 @@ object KeuMusicAiBrain {
             }
         }
 
-        val summary = failures.take(4).joinToString("; ")
+        val summary = failures.take(3).joinToString("; ")
         throw AiServiceException(
             "Não consegui acessar os provedores configurados. O Keu preservou a conversa; confira as chaves e os limites de API. $summary",
             lastError,
         )
+        }
+        } catch (timeout: TimeoutCancellationException) {
+            return@withContext "A conexão inteligente está indisponível para perguntas gerais. Os comandos de música continuam locais: diga tocar uma música, próxima, anterior, pausar ou continuar."
+        }
     }
 
     private fun offlineReply(question: String): String {
@@ -142,13 +184,16 @@ object KeuMusicAiBrain {
                 "Olá! Estou por aqui e pronto para ajudar. Pode falar comigo sobre suas músicas ou pedir um comando de reprodução."
             normalized.contains("quem criou") || normalized.contains("seu criador") ->
                 "Fui criado por Cleudeson Soares, idealizador do KeuMusic."
+            normalized.contains("nao sei o que fazer") || normalized.contains("o que tem pra fazer") ||
+                normalized.contains("me indica algo") || normalized.contains("me recomenda algo") ->
+                "Se estiver em dúvida, abra a aba Explorar. Lá você pode descobrir músicas, artistas, álbuns, playlists, rádio e vídeos. Se quiser, também posso ajudar a escolher o que ouvir."
             normalized.contains("o que você faz") || normalized.contains("o que voce faz") ||
                 normalized.contains("o que pode fazer") || normalized.contains("ajuda") ->
-                "Posso ajudar a controlar sua música: tocar uma faixa ou artista, avançar, voltar, pausar, continuar, embaralhar e repetir. Também posso conversar quando a conexão inteligente estiver disponível."
+                "Posso ajudar com o KeuMusic e também conversar sobre assuntos gerais quando a conexão inteligente estiver ativa. Para começar, você pode pedir uma música, avançar, voltar, pausar, continuar, embaralhar ou repetir. Se estiver em dúvida sobre o aplicativo, abra a aba Explorar e descubra os recursos disponíveis."
             normalized.contains("seu nome") || normalized.contains("quem é você") || normalized.contains("quem e voce") ->
                 "Sou o KeuMusic, mas pode me chamar de Keu. Fui criado por Cleudeson Soares."
             else ->
-                "Estou ativo no modo local. Os comandos de música continuam disponíveis, mas as respostas para perguntas gerais dependem da conexão inteligente central do KeuMusic."
+                "A conexão inteligente está indisponível para perguntas gerais. Os comandos de música continuam locais: diga tocar uma música, próxima, anterior, pausar ou continuar."
         }
     }
 }

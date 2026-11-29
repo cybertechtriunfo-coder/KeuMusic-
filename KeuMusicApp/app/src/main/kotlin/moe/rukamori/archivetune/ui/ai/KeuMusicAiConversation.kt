@@ -40,12 +40,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.text.Normalizer
 import java.util.Locale
 import moe.rukamori.archivetune.ai.KeuMusicAiBrain
 import moe.rukamori.archivetune.ui.ai.engine.KeuOfflineSpeechEngine
-import moe.rukamori.archivetune.ui.ai.engine.KeuOfflineTtsEngine
 import moe.rukamori.archivetune.ui.ai.engine.KeuElevenLabsTtsEngine
 
 private data class KeuMusicAiLine(val author: String, val message: String)
@@ -55,18 +56,25 @@ fun KeuMusicAiConversation(
     onSpeakingChanged: (Boolean) -> Unit,
     onStatusChanged: (String) -> Unit = {},
     onTranscriptChanged: (String) -> Unit = {},
+    onAssistantMessageChanged: (String) -> Unit = {},
     onPlayNext: () -> Unit,
     onPlayPrevious: () -> Unit,
     onPausePlayback: () -> Unit,
     onResumePlayback: () -> Unit,
     onVoiceSearch: (String) -> Unit,
+    onOpenRadio: (String?) -> Unit,
+    voiceMuted: Boolean = false,
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
     startWithWelcome: Boolean = false,
+    voiceToggleRequest: Int = 0,
+    onVoiceListeningChanged: (Boolean) -> Unit = {},
+    onNavigate: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val conversationScope = rememberCoroutineScope()
     var isThinking by remember { mutableStateOf(false) }
+    var speechJob by remember { mutableStateOf<Job?>(null) }
     var input by rememberSaveable { mutableStateOf("") }
     var voiceReady by remember { mutableStateOf(false) }
     var systemTts by remember { mutableStateOf<TextToSpeech?>(null) }
@@ -88,8 +96,9 @@ fun KeuMusicAiConversation(
     }
     var waitingForCommand by rememberSaveable { mutableStateOf(false) }
     var onboardingNamePending by rememberSaveable { mutableStateOf(false) }
+    var lastHandledTranscript by remember { mutableStateOf("") }
+    var lastHandledTranscriptAt by remember { mutableStateOf(0L) }
     val voiceEngine = remember(context) { KeuOfflineSpeechEngine(context) }
-    val ttsEngine = remember(context) { KeuOfflineTtsEngine(context) }
     val cloudTtsEngine = remember(context) { KeuElevenLabsTtsEngine(context) }
 
     // Android TTS is permitted only when a masculine pt-BR voice is positively
@@ -192,6 +201,12 @@ fun KeuMusicAiConversation(
         }
     }
 
+    // Playback controls update the conversation bubble without speaking over music.
+    fun showMusicAction(message: String) {
+        onAssistantMessageChanged(message)
+        addConversationLine("KeuMusic", message)
+    }
+
     LaunchedEffect(memoryEnabled) {
         context.getSharedPreferences("keumusic_ai_private_memory", android.content.Context.MODE_PRIVATE)
             .edit().putBoolean("memory_enabled", memoryEnabled).apply()
@@ -226,11 +241,40 @@ fun KeuMusicAiConversation(
         }
     }
 
-    // A voz oficial ElevenLabs é a primeira opção. O Piper local só é
-    // inicializado sob demanda se o Worker estiver indisponível.
+    LaunchedEffect(handsFreeEnabled) {
+        onVoiceListeningChanged(handsFreeEnabled)
+    }
+
+    LaunchedEffect(voiceMuted) {
+        if (voiceMuted) {
+            speechJob?.cancel()
+            cloudTtsEngine.stop()
+            voiceEngine.setOutputActive(false)
+            onSpeakingChanged(false)
+        }
+    }
+
+    LaunchedEffect(voiceToggleRequest) {
+        if (voiceToggleRequest > 0) {
+            if (!permissionGranted) {
+                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            } else {
+                handsFreeEnabled = !handsFreeEnabled
+                if (handsFreeEnabled) {
+                    voiceStatus = "Escuta automática ativada."
+                } else {
+                    waitingForCommand = false
+                    voiceEngine.stop()
+                    voiceStatus = "Escuta automática pausada."
+                }
+            }
+        }
+    }
+
+    // The official ElevenLabs voice remains the preferred voice for longer answers.
     LaunchedEffect(cloudTtsEngine) {
         voiceReady = true
-        voiceStatus = "Voz oficial KeuMusic pronta • conexão neural"
+        voiceStatus = "Voz oficial KeuMusic configurada • aguardando a primeira reprodução."
     }
 
     fun normalized(value: String): String =
@@ -277,54 +321,49 @@ fun KeuMusicAiConversation(
     }
 
     fun playAnswer(answer: String) {
-        conversationScope.launch {
+        speechJob?.cancel()
+        speechJob = conversationScope.launch {
+            // Every spoken response uses the exact official ElevenLabs voice.
+            // The bundled Piper voice is reserved for offline accessibility tests,
+            // never as an automatic substitute that changes Keu's identity.
+            val onStart = {
+                voiceEngine.setOutputActive(true)
+                onSpeakingChanged(true)
+            }
+            val onDone = {
+                voiceEngine.setOutputActive(false)
+                onSpeakingChanged(false)
+            }
+            cloudTtsEngine.stop()
+            // Suppress microphone capture during ElevenLabs synthesis as well as playback;
+            // otherwise the recognizer can mistake the assistant's own voice for a new command.
+            voiceEngine.setOutputActive(true)
             try {
                 cloudTtsEngine.speak(
                     text = answer,
-                    onStart = {
-                        voiceEngine.setOutputActive(true)
-                        onSpeakingChanged(true)
-                    },
+                    onStart = onStart,
                     onDone = {
-                        voiceEngine.setOutputActive(false)
-                        onSpeakingChanged(false)
+                        onDone()
                         voiceStatus = "Keu falou • voz oficial ElevenLabs"
                     },
                 )
-            } catch (cloudError: Exception) {
-                voiceEngine.setOutputActive(false)
-                onSpeakingChanged(false)
-                voiceStatus = "Voz online indisponível • ativando voz local de segurança."
-                try {
-                    ttsEngine.initialize { voiceStatus = it }
-                    ttsEngine.speak(
-                        text = answer,
-                        onStart = {
-                            voiceEngine.setOutputActive(true)
-                            onSpeakingChanged(true)
-                        },
-                        onDone = {
-                            voiceEngine.setOutputActive(false)
-                            onSpeakingChanged(false)
-                        },
-                        onError = { message ->
-                            voiceEngine.setOutputActive(false)
-                            onSpeakingChanged(false)
-                            voiceStatus = "A voz local falhou ($message). Tentando voz masculina do Android."
-                            playSystemAnswer(answer)
-                        },
-                    )
-                } catch (offlineError: Exception) {
-                    voiceStatus = "Voz local indisponível. Tentando alternativa masculina do Android."
-                    playSystemAnswer(answer)
-                }
+            } catch (cancelled: CancellationException) {
+                onDone()
+                throw cancelled
+            } catch (error: Exception) {
+                onDone()
+                val detail = error.message.orEmpty().take(110)
+                voiceStatus = "Falha na voz oficial: ${detail.ifBlank { "serviço indisponível" }}"
+                onAssistantMessageChanged("Não consegui reproduzir minha voz agora. A resposta ficou registrada na conversa.")
             }
         }
     }
-
     fun speak(answer: String) {
+        onAssistantMessageChanged(answer)
         addConversationLine("KeuMusic", answer)
-        if (voiceReady || systemTtsReady) {
+        if (voiceMuted) {
+            voiceStatus = "Voz silenciada no holograma. Toque duas vezes no rosto para reativar."
+        } else if (voiceReady || systemTtsReady) {
             playAnswer(answer)
         } else {
             pendingSpeech = answer
@@ -341,12 +380,15 @@ fun KeuMusicAiConversation(
                     "Estou aqui para conversar com você, ajudar a encontrar músicas e controlar a reprodução " +
                     "dentro do KeuMusic. Primeiro, quero conhecer você: como posso chamar você? " +
                     "Pode responder falando. Depois, vamos conversar naturalmente, sem precisar tocar em botões nem repetir meu nome."
+            onAssistantMessageChanged(welcome)
             addConversationLine("KeuMusic", welcome)
-            // A saudação inicial usa a voz oficial ElevenLabs do KeuMusic.
-            // A voz local e o TTS do Android ficam apenas como alternativas.
+            // The hologram boots first: a short original cybernetic sound plays
+            // locally, then the official KeuMusic welcome voice begins.
+            voiceStatus = "Inicializando o holograma KeuMusic..."
+            KeuHologramStartupSound.play(context)
             pendingSpeechUseSystemTts = false
             pendingSpeech = welcome
-            voiceStatus = "Iniciando as boas-vindas pela voz disponível no celular. A voz própria do Keu será preparada em segundo plano."
+            voiceStatus = "Holograma pronto • iniciando as boas-vindas do Keu."
         }
     }
 
@@ -379,6 +421,7 @@ fun KeuMusicAiConversation(
         }
     }
 
+    // Music playback requests are handled locally before any online AI fallback.
     fun processCommand(rawCommand: String) {
         val command = normalized(rawCommand)
         waitingForCommand = false
@@ -413,37 +456,104 @@ fun KeuMusicAiConversation(
                 KeuLongTermMemory.clear(context)
                 speak("Pronto! Apaguei as lembranças de longo prazo que estavam salvas neste aparelho.")
             }
-            listOf("proxima", "troca de musica", "trocar musica", "outra musica", "passa a musica", "pula a musica", "avanca").any(command::contains) -> {
+            command.contains("o que posso fazer") || command.contains("o que voce faz") ||
+                command.contains("o que tem no aplicativo") || command.contains("quais recursos") ||
+                command == "ajuda" || command.contains("me ajuda") -> {
+                speak("Conheço as principais áreas do KeuMusic: Início e Explorar, busca, biblioteca, músicas locais, playlists, álbuns, rádio KeuMusic Top, Keu Tube, Keu TV 90, gêneros e humores, lançamentos, charts, notícias, histórico, estatísticas, conta e configurações. Também posso controlar a reprodução. Diga, por exemplo, abrir biblioteca ou tocar uma música.")
+            }
+            command.contains("abrir") || command.startsWith("ir para ") ||
+                command.startsWith("ir pra ") || command.startsWith("entrar em ") ||
+                command.startsWith("mostrar ") || command.startsWith("acessar ") -> {
+                val destination = when {
+                    command.contains("keu tube") || command.contains("keutub") || command.contains("videos") || command.contains("vídeos") -> "keutub" to "Keu Tube"
+                    command.contains("keu tv") || command.contains("keutv") || command.contains("tv 90") || command.contains("televisao") || command.contains("televisão") -> "keutv90" to "Keu TV 90"
+                    command.contains("radio") || command.contains("emissora") -> "radio_keumusic_top" to "Rádio KeuMusic Top"
+                    command.contains("biblioteca") || command.contains("playlist") || command.contains("album") || command.contains("álbum") || command.contains("colecao") || command.contains("coleção") -> "library" to "Biblioteca"
+                    command.contains("musicas locais") || command.contains("músicas locais") || command.contains("arquivos locais") -> "local_songs" to "Músicas locais"
+                    command.contains("historico") || command.contains("histórico") -> "history" to "Histórico"
+                    command.contains("estatistica") || command.contains("estatísticas") || command.contains("stats") -> "stats" to "Estatísticas"
+                    command.contains("noticias") || command.contains("notícias") -> "news" to "Notícias"
+                    command.contains("lancamentos") || command.contains("lançamentos") || command.contains("novidades") -> "new_release" to "Lançamentos"
+                    command.contains("charts") || command.contains("paradas") -> "charts_screen" to "Charts"
+                    command.contains("generos") || command.contains("gêneros") || command.contains("humores") || command.contains("estilos") -> "mood_and_genres" to "Gêneros e humores"
+                    command.contains("conta") || command.contains("perfil") -> "account" to "Conta"
+                    command.contains("configuracoes") || command.contains("configurações") || command.contains("ajustes") -> "settings" to "Configurações"
+                    command.contains("buscar") || command.contains("pesquisa") || command.contains("pesquisar") -> "search" to "Busca"
+                    command.contains("explorar") || command.contains("inicio") || command.contains("início") || command.contains("home") -> "home" to "Início e Explorar"
+                    else -> null
+                }
+                if (destination == null) {
+                    speak("Ainda não identifiquei essa área. Posso abrir Início, Busca, Biblioteca, Rádio, Keu Tube, Keu TV 90, Histórico, Notícias ou Configurações.")
+                } else {
+                    onNavigate(destination.first)
+                    showMusicAction("Abrindo ${destination.second}.")
+                }
+            }
+            (command.contains("radio") || command.contains("emissora")) -> {
+                val stationQuery = if (command.contains("interativa")) "Interativa" else null
+                onOpenRadio(stationQuery)
+                showMusicAction(
+                    if (stationQuery != null) "Abrindo a Rádio Interativa e iniciando a transmissão."
+                    else "Abrindo a Rádio KeuMusic Top e iniciando uma emissora."
+                )
+            }
+            listOf(
+                "proxima", "troca de musica", "trocar musica", "troca a musica", "outra musica",
+                "passa a musica", "passa pra proxima", "pula", "pula a musica", "pula pra proxima",
+                "muda de musica", "muda pra outra", "proxima faixa", "avanca", "vai pra proxima",
+                "passa pra outra", "musica seguinte", "faixa seguinte", "nao gostei dessa",
+                "nao gostei dessa musica", "toca outra", "coloca outra"
+            ).any(command::contains) -> {
                 onPlayNext()
-                speak(listOf("Beleza! Vamos para a próxima.", "Pode deixar, já estou trocando.", "Pronto! Próxima música na área.").random())
+                showMusicAction("Certo! A próxima música está sendo preparada. Aproveite o som. 🎵")
             }
-            listOf("musica anterior", "volta a musica", "voltar musica", "faixa anterior", "volta uma").any(command::contains) -> {
+            listOf(
+                "musica anterior", "volta a musica", "voltar musica", "faixa anterior",
+                "volta uma", "volta pra anterior", "faixa passada", "musica passada",
+                "volta pra musica anterior", "toca a anterior", "retrocede uma"
+            ).any(command::contains) -> {
                 onPlayPrevious()
-                speak("Claro! Voltando para a música anterior.")
+                showMusicAction("Voltando para a faixa anterior. 🎵")
             }
-            listOf("pausa", "pausar", "para a musica", "parar musica", "pode parar").any(command::contains) -> {
+            listOf(
+                "pausa", "pausar", "pause", "para a musica", "parar musica", "pode parar",
+                "para de tocar", "interrompe a musica", "silencio", "fica em silencio",
+                "pausa ai", "pode pausar", "interrompe"
+            ).any(command::contains) -> {
                 onPausePlayback()
-                speak("Tudo bem, pausei a música.")
+                showMusicAction("Reprodução pausada.")
             }
-            listOf("continua", "continuar", "retoma", "retomar", "volta a tocar", "pode tocar").any(command::contains) -> {
+            listOf(
+                "continua", "continuar", "continue", "retoma", "retomar", "volta a tocar",
+                "pode tocar", "despausa", "tira da pausa", "continua a musica",
+                "pode continuar", "retoma a musica", "volta a musica"
+            ).any(command::contains) -> {
                 onResumePlayback()
-                speak("Pronto! A música está tocando novamente.")
+                showMusicAction("Reprodução retomada. Bom som! 🎵")
             }
-            command.startsWith("toca ") || command.startsWith("coloca ") ||
-                command.startsWith("quero ouvir ") || command.startsWith("reproduz ") ||
-                command.startsWith("toque ") -> {
+            command.startsWith("toca ") || command == "toca" || command.startsWith("tocar ") ||
+                command.startsWith("quero tocar ") || command.startsWith("coloca ") ||
+                command.startsWith("bota ") || command.startsWith("quero ouvir ") ||
+                command.startsWith("quero escutar ") || command.startsWith("reproduz ") ||
+                command.startsWith("toque ") || command.startsWith("procura ") ||
+                command.startsWith("procure ") || command.startsWith("busca ") ||
+                command.startsWith("encontra ") || command.startsWith("quero escutar ") ||
+                command.startsWith("coloca pra tocar ") || command.startsWith("bota pra tocar ") ||
+                command.startsWith("toca pra mim ") || command.startsWith("toca ai ") -> {
                 val query = command
-                    .replace(Regex("^(toca|toque|coloca|reproduz|quero ouvir)\\s+"), "")
-                    .replace(Regex("^(uma musica|musica|o album|album)\\s+"), "")
+                    .replace(Regex("^(coloca pra tocar|bota pra tocar|toca pra mim|toca ai|bota|toca|tocar|quero tocar|toque|coloca|reproduz|procura|procure|busca|encontra|quero ouvir|quero escutar)\\s+"), "")
+                    .replace(Regex("^(pra mim|para mim|a musica|uma musica|musica|o album|album|a faixa|faixa)\\s+"), "")
                     .trim()
                 if (query.isNotBlank()) {
                     onVoiceSearch(query)
-                    speak("Certo! Vou procurar $query para você.")
+                    showMusicAction("Procurando $query. 🎵")
                 } else {
-                    waitingForCommand = true
-                    speak("Qual música ou artista você quer ouvir?")
+                    onVoiceSearch("músicas populares")
+                    showMusicAction("Vou escolher uma música para você. 🎵")
                 }
             }
+            listOf("esta me ouvindo", "voce me ouve", "consegue me ouvir", "esta escutando", "voce esta ouvindo").any(command::contains) ->
+                speak("Sim, senhor. Estou ouvindo você pelo microfone e pronto para responder.")
             command.contains("quem criou") || command.contains("seu criador") ->
                 speak("Fui criado por Cleudeson Soares, idealizador do KeuMusic e criador do KeuMusic AI.")
             listOf("embaralha", "embaralhar", "modo aleatorio", "musica aleatoria", "mistura as musicas", "ativar aleatorio").any(command::contains) -> {
@@ -475,23 +585,39 @@ fun KeuMusicAiConversation(
     }
 
     fun handleTranscript(transcript: String) {
-        if (transcript.isBlank()) {
-
-            return
-        }
+        if (transcript.isBlank()) return
+        // Whisper can occasionally emit the same completed utterance twice.
+        // Ignore exact duplicates in a short window, without blocking a later repeat.
+        val transcriptKey = normalized(transcript)
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (transcriptKey.isNotBlank() && transcriptKey == lastHandledTranscript &&
+            now - lastHandledTranscriptAt < 2_800L
+        ) return
+        lastHandledTranscript = transcriptKey
+        lastHandledTranscriptAt = now
         addConversationLine("Você", transcript)
         if (onboardingNamePending) {
-            val spokenName = transcript.trim()
+            val candidate = transcript.trim()
                 .replace(Regex("(?i)^(meu nome é|me chamo|pode me chamar de|sou o|sou a)\\s+"), "")
-                .trim().take(60)
-            if (spokenName.isNotBlank()) {
+                .trim()
+            val normalizedCandidate = normalized(candidate)
+            val looksLikeName = candidate.isNotBlank() &&
+                candidate.split(Regex("\\s+")).size <= 3 &&
+                !candidate.endsWith("?") &&
+                normalizedCandidate !in listOf("oi", "ola", "e ai", "bom dia", "boa tarde", "boa noite") &&
+                !listOf("como", "porque", "por que", "qual", "quanto", "onde", "quando", "quem", "o que", "voce", "esta", "sabe", "pode", "me ajuda", "me fala", "me diz", "quero", "preciso", "toca", "pausa").any {
+                    normalizedCandidate.startsWith(it)
+                }
+            onboardingNamePending = false
+            waitingForCommand = false
+            if (looksLikeName) {
+                val spokenName = candidate.take(60)
                 KeuUserProfileMemory.saveName(context, spokenName)
                 profileName = spokenName
-                onboardingNamePending = false
-                waitingForCommand = false
                 speak("Prazer em conhecer você, $spokenName! Agora estou pronto. Pode falar comigo naturalmente.")
             } else {
-                speak("Não consegui identificar seu nome. Pode dizer novamente?")
+                // Never swallow the user's first real question as their profile name.
+                processCommand(transcript)
             }
             return
         }
@@ -572,10 +698,9 @@ fun KeuMusicAiConversation(
         }
     }
 
-    DisposableEffect(ttsEngine, cloudTtsEngine) {
+    DisposableEffect(cloudTtsEngine) {
         onDispose {
             cloudTtsEngine.stop()
-            ttsEngine.release()
             onSpeakingChanged(false)
         }
     }

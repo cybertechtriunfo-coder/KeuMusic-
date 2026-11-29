@@ -67,8 +67,10 @@ import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.ui.main.LocalPlayerConnection
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MediaMetadata.MEDIA_TYPE_MUSIC
 import androidx.media3.common.Player
 import org.json.JSONArray
+import moe.rukamori.archivetune.models.MediaMetadata as KeuMediaMetadata
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.Normalizer
@@ -237,7 +239,7 @@ private fun RadioKeuMusicTopMark(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun RadioTopScreen(navController: NavController) {
+fun RadioTopScreen(navController: NavController, autoPlayFirstStation: Boolean = false, autoPlayQuery: String? = null) {
     val playerConnection = LocalPlayerConnection.current
     val player = playerConnection?.player
     val scope = rememberCoroutineScope()
@@ -249,9 +251,10 @@ fun RadioTopScreen(navController: NavController) {
     var cityMenu by remember { mutableStateOf(false) }
     var stateMenu by remember { mutableStateOf(false) }
     var popularOnly by remember { mutableStateOf(true) }
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by remember(autoPlayQuery) { mutableStateOf(autoPlayQuery.orEmpty()) }
     var selectedStation by remember { mutableStateOf<RadioStation?>(null) }
     var isPlaying by remember { mutableStateOf(player?.isPlaying == true) }
+    var autoPlayStarted by remember { mutableStateOf(false) }
 
     DisposableEffect(player, stations) {
         if (player == null) return@DisposableEffect onDispose { }
@@ -331,22 +334,45 @@ fun RadioTopScreen(navController: NavController) {
 
     fun playStation(station: RadioStation) {
         val queue = filtered.map { radio ->
+            val artistLabel = listOf(radio.city ?: radio.state, radio.genre)
+                .filter { it.isNotBlank() }
+                .joinToString(" • ")
+                .ifBlank { "Rádio ao vivo" }
             MediaItem.Builder()
                 .setMediaId("keumusic-radio:${radio.id}")
                 .setUri(radio.stream)
-                .setMediaMetadata(MediaMetadata.Builder()
-                    .setTitle(radio.name)
-                    .setArtist(listOf(radio.city ?: radio.state, radio.genre).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "Rádio ao vivo" })
-                    .setArtworkUri(radio.logo?.let(Uri::parse))
-                    .build())
+                .setTag(
+                    KeuMediaMetadata(
+                        id = "keumusic-radio:${radio.id}",
+                        title = radio.name,
+                        artists = listOf(KeuMediaMetadata.Artist(id = null, name = artistLabel)),
+                        duration = 0,
+                        thumbnailUrl = radio.logo,
+                    ),
+                )
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(radio.name)
+                        .setSubtitle(artistLabel)
+                        .setArtist(artistLabel)
+                        .setArtworkUri(radio.logo?.let(Uri::parse))
+                        .setIsPlayable(true)
+                        .setMediaType(MEDIA_TYPE_MUSIC)
+                        .build(),
+                )
                 .build()
         }
         val index = filtered.indexOfFirst { it.id == station.id }.coerceAtLeast(0)
-        player?.setMediaItems(queue, index, 0L)
-        player?.prepare()
-        player?.play()
+        playerConnection?.startRadioPlayback(queue, index)
         selectedStation = station
         isPlaying = true
+    }
+
+    LaunchedEffect(autoPlayFirstStation, loading, filtered) {
+        if (autoPlayFirstStation && !loading && !autoPlayStarted && filtered.isNotEmpty()) {
+            autoPlayStarted = true
+            playStation(filtered.first())
+        }
     }
 
         Column(
@@ -369,14 +395,26 @@ fun RadioTopScreen(navController: NavController) {
                     color = MaterialTheme.colorScheme.primaryContainer,
                     shape = RoundedCornerShape(14.dp),
                 ) {
-                    Text(
-                        text = "${if (isPlaying) "TOCANDO AGORA" else "PAUSADA"} • ${station.name} — controles no player principal",
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "${if (isPlaying) "TOCANDO AGORA" else "PAUSADA"} • ${station.name}",
+                            modifier = Modifier.weight(1f),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (playerConnection?.canRestoreMusicPlaybackFromRadio() == true) {
+                            OutlinedButton(onClick = {
+                                playerConnection.restoreMusicPlaybackFromRadio()
+                                selectedStation = null
+                            }) { Text("Voltar à música") }
+                        }
+                    }
                 }
             }
             OutlinedTextField(

@@ -104,6 +104,7 @@ import moe.rukamori.archivetune.db.entities.Song
 import moe.rukamori.archivetune.di.DownloadCache
 import moe.rukamori.archivetune.di.PlayerCache
 import moe.rukamori.archivetune.extensions.currentMetadata
+import moe.rukamori.archivetune.extensions.metadata
 import moe.rukamori.archivetune.extensions.setOffloadEnabled
 import moe.rukamori.archivetune.lyrics.LyricsHelper
 import moe.rukamori.archivetune.lyrics.LyricsPreloadManager
@@ -310,6 +311,24 @@ class MusicService :
 
     internal var currentQueue: Queue = EmptyQueue
     var queueTitle: String? = null
+
+    private data class RadioReturnSnapshot(
+        val items: List<MediaItem>,
+        val index: Int,
+        val positionMs: Long,
+        val playWhenReady: Boolean,
+        val repeatMode: Int,
+        val shuffleEnabled: Boolean,
+        val queue: Queue,
+        val queueTitle: String?,
+        val metadata: MediaMetadata?,
+        val crossfadeEnabled: Boolean,
+        val automixEnabled: Boolean,
+        val suppressAutoPlayback: Boolean,
+        val playbackSource: PlaybackSource,
+    )
+
+    private var radioReturnSnapshot: RadioReturnSnapshot? = null
     @Volatile
     internal var isInitializingQueue = false
 
@@ -588,7 +607,18 @@ class MusicService :
                     localPlayer = localPlayer,
                     mediaItemResolver = CastMediaItemResolver(::resolveMediaItemForCast),
                 )
-        val initialDualForwardingPlayer = DualForwardingPlayer(basePlayer)
+        val initialDualForwardingPlayer = DualForwardingPlayer(basePlayer).apply {
+            canHandleNextMediaItem = { activeVideoPlayerInternal != null && videoAutoAdvanceEnabled }
+            canHandlePreviousMediaItem = { activeVideoPlayerInternal != null }
+            onNextMediaItemRequested = {
+                skipToNextVideoFromMediaSession()
+                true
+            }
+            onPreviousMediaItemRequested = {
+                skipToPreviousVideoFromMediaSession()
+                true
+            }
+        }
         val initialDeck = ExoDeck(player = localPlayer, djFilter = localDjFilter)
         controller =
             ExoDeckController(
@@ -717,6 +747,96 @@ class MusicService :
             hasMetadata = currentMediaMetadata.value != null || player.currentMediaItem != null, isLiked = currentSong.value?.song?.liked == true,
             onUpdateNotification = ::onUpdateNotification,
         )
+    }
+
+    /** True only while the shared MediaSession player is playing a KeuMusic radio queue. */
+    fun isRadioPlayback(): Boolean =
+        player.currentMediaItem?.mediaId?.startsWith("keumusic-radio:") == true
+
+    fun canRestoreMusicPlaybackFromRadio(): Boolean = radioReturnSnapshot != null
+
+    /**
+     * Starts a station queue through the service-owned shared player. The music timeline,
+     * queue object and position are retained separately so radio navigation never mutates
+     * the user's music queue.
+     */
+    fun startRadioPlayback(items: List<MediaItem>, startIndex: Int) {
+        if (items.isEmpty()) return
+        stopVideoPlayback(restoreMusic = true)
+        if (!isRadioPlayback()) {
+            val count = player.mediaItemCount
+            if (count > 0) {
+                radioReturnSnapshot = RadioReturnSnapshot(
+                    items = (0 until count).map(player::getMediaItemAt),
+                    index = player.currentMediaItemIndex.coerceAtLeast(0),
+                    positionMs = player.currentPosition.coerceAtLeast(0L),
+                    playWhenReady = player.playWhenReady,
+                    repeatMode = player.repeatMode,
+                    shuffleEnabled = player.shuffleModeEnabled,
+                    queue = queueManager.getCurrentQueue(),
+                    queueTitle = queueManager.getQueueTitle(),
+                    metadata = currentMediaMetadata.value,
+                    crossfadeEnabled = crossfadeEnabled,
+                    automixEnabled = automixEnabled,
+                    suppressAutoPlayback = suppressAutoPlayback,
+                    playbackSource = currentPlaybackSource,
+                )
+            }
+            queueManager.setExternalPlaybackQueue(EmptyQueue, "Rádio KeuMusic Top")
+        }
+        crossfadeEnabled = false
+        automixEnabled = false
+        suppressAutoPlayback = true
+        currentPlaybackSource = PlaybackSource.YT_MUSIC
+        player.repeatMode = REPEAT_MODE_OFF
+        player.shuffleModeEnabled = false
+        val selectedIndex = startIndex.coerceIn(items.indices)
+        player.setMediaItems(items, selectedIndex, 0L)
+        player.prepare()
+        player.play()
+        currentMediaMetadata.value = items[selectedIndex].metadata
+        refreshPlaybackNotification()
+    }
+
+    /** Restores the exact music timeline captured when radio took over the shared player. */
+    fun restoreMusicPlaybackFromRadio(): Boolean {
+        val snapshot = radioReturnSnapshot ?: return false
+        if (activeVideoPlayerInternal != null) stopVideoPlayback(restoreMusic = false)
+        radioReturnSnapshot = null
+        queueManager.setExternalPlaybackQueue(snapshot.queue, snapshot.queueTitle)
+        crossfadeEnabled = snapshot.crossfadeEnabled
+        automixEnabled = snapshot.automixEnabled
+        suppressAutoPlayback = snapshot.suppressAutoPlayback
+        currentPlaybackSource = snapshot.playbackSource
+        player.setMediaItems(snapshot.items, snapshot.index.coerceIn(snapshot.items.indices), snapshot.positionMs)
+        player.repeatMode = snapshot.repeatMode
+        player.shuffleModeEnabled = snapshot.shuffleEnabled
+        player.prepare()
+        currentMediaMetadata.value = snapshot.metadata ?: snapshot.items.getOrNull(snapshot.index)?.metadata
+        if (snapshot.playWhenReady) player.play() else player.pause()
+        refreshPlaybackNotification()
+        return true
+    }
+
+    private fun discardRadioReturnSnapshot() {
+        radioReturnSnapshot?.let { snapshot ->
+            crossfadeEnabled = snapshot.crossfadeEnabled
+            automixEnabled = snapshot.automixEnabled
+            suppressAutoPlayback = snapshot.suppressAutoPlayback
+            currentPlaybackSource = snapshot.playbackSource
+        }
+        radioReturnSnapshot = null
+    }
+
+    /** Music queue mutations must never append music into the active radio station timeline. */
+    private fun restoreMusicBeforeQueueMutation() {
+        if (!isRadioPlayback()) return
+        if (!restoreMusicPlaybackFromRadio()) {
+            player.stop()
+            player.clearMediaItems()
+            currentMediaMetadata.value = null
+            queueManager.setExternalPlaybackQueue(EmptyQueue, null)
+        }
     }
 
     internal suspend fun recoverSong(mediaId: String, playbackData: YTPlayerUtils.PlaybackData? = null) =
@@ -922,6 +1042,62 @@ class MusicService :
         videoAutoAdvanceEnabled = true
     }
 
+    private fun skipToNextVideoFromMediaSession() {
+        val active = activeVideoPlayerInternal ?: return
+        val currentId = active.currentMediaItem?.mediaId ?: return
+        if (videoAutoAdvanceJob?.isActive == true) return
+        videoAutoAdvanceJob = scope.launch {
+            try {
+                advanceVideoPlayback(active, currentId)
+            } finally {
+                if (videoAutoAdvanceJob === currentCoroutineContext()[Job]) {
+                    videoAutoAdvanceJob = null
+                }
+            }
+        }
+    }
+
+    private fun skipToPreviousVideoFromMediaSession() {
+        val active = activeVideoPlayerInternal ?: return
+        val previousId = if (videoQueueIndex > 0) videoQueue[--videoQueueIndex] else null
+        if (previousId == null) {
+            active.seekTo(0L)
+            return
+        }
+        videoAutoAdvanceJob?.cancel()
+        videoAutoAdvanceJob = scope.launch {
+            try {
+                val stream = withContext(Dispatchers.IO) {
+                    InnerTubeVideoResolver.resolve(videoId = previousId, preferredMaxHeight = 720)
+                }
+                val metadata = MediaMetadata(
+                    id = stream.id,
+                    title = stream.title,
+                    artists = listOf(MediaMetadata.Artist(id = null, name = stream.uploader)),
+                    duration = stream.durationSeconds.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                    thumbnailUrl = stream.thumbnailUrl,
+                    isMusicVideo = true,
+                )
+                val mediaSource = createVideoMediaSource(stream, metadata)
+                if (activeVideoPlayerInternal === active) {
+                    videoPlayedIds.add(previousId)
+                    videoNextEndpoint = WatchEndpoint(videoId = previousId)
+                    videoNextContinuation = null
+                    startVideoPlaybackInternal(mediaSource, metadata, preserveAutoAdvanceState = true)
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                android.util.Log.w("KeuMusicVideo", "Falha ao voltar para o vídeo anterior", error)
+                activeVideoPlayerInternal?.takeIf { it === active }?.seekTo(0L)
+            } finally {
+                if (videoAutoAdvanceJob === currentCoroutineContext()[Job]) {
+                    videoAutoAdvanceJob = null
+                }
+            }
+        }
+    }
+
     private suspend fun advanceVideoPlayback(endedPlayer: ExoPlayer, endedVideoId: String) {
         if (!videoAutoAdvanceEnabled || activeVideoPlayerInternal !== endedPlayer) return
         repeat(5) {
@@ -1027,6 +1203,7 @@ class MusicService :
 
     fun playQueue(queue: Queue, playWhenReady: Boolean = true) {
         stopVideoPlayback(restoreMusic = false)
+        discardRadioReturnSnapshot()
         playQueueInternal(queue, playWhenReady)
     }
     fun startRadioSeamlessly() {
@@ -1035,6 +1212,7 @@ class MusicService :
     }
     fun clearQueue() {
         stopVideoPlayback(restoreMusic = false)
+        restoreMusicBeforeQueueMutation()
         clearQueueInternal()
     }
     fun onInfiniteQueueDisabled() = onInfiniteQueueDisabledInternal()
@@ -1049,18 +1227,22 @@ class MusicService :
     }
     fun stopAndClearPlayback(clearPersistentState: Boolean = false) {
         stopVideoPlayback(restoreMusic = false)
+        discardRadioReturnSnapshot()
         stopAndClearPlaybackInternal(clearPersistentState)
     }
     fun playNext(items: List<MediaItem>) {
         stopVideoPlayback(restoreMusic = false)
+        restoreMusicBeforeQueueMutation()
         playNextInternal(items)
     }
     fun addToQueue(items: List<MediaItem>) {
         stopVideoPlayback(restoreMusic = false)
+        restoreMusicBeforeQueueMutation()
         addToQueueInternal(items)
     }
     fun playFromVoiceSearch(query: String) {
         stopVideoPlayback(restoreMusic = false)
+        restoreMusicBeforeQueueMutation()
         playFromVoiceSearchInternal(query)
     }
     internal fun toggleLibrary() = toggleLibraryInternal()

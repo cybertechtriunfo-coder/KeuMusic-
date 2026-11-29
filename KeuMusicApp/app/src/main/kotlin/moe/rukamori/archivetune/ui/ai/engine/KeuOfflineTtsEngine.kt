@@ -1,6 +1,6 @@
 /*
  * KeuMusic AI | Offline Brazilian Portuguese male voice
- * Piper Cadu medium via sherpa-onnx. Voice files stay in app-private storage.
+ * Piper Cadu medium via sherpa-onnx. The model and Brazilian Portuguese phonemes are bundled in the APK.
  */
 package moe.rukamori.archivetune.ui.ai.engine
 
@@ -14,9 +14,6 @@ import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
-import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
-import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
-import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -26,7 +23,6 @@ import org.json.JSONObject
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
-import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -34,12 +30,8 @@ import kotlinx.coroutines.withContext
 
 class KeuOfflineTtsEngine(private val context: Context) {
     companion object {
-        private const val MODEL_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-pt_BR-cadu-medium.tar.bz2"
-        private const val ESPEAK_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/espeak-ng-data.tar.bz2"
-        private const val MODEL_SHA256 = "aba78157d4b89acc17ddef15a70f4b2474f4c189d4de6035002ac7fec9d5d303"
         private const val MODEL_DIR = "piper-pt-br-cadu-medium"
         private const val MODEL_FILE = "pt_BR-cadu-medium.onnx"
-        private const val MAX_EXTRACTED_BYTES = 160L * 1024L * 1024L
         private val voiceFilesMutex = Mutex()
     }
 
@@ -50,9 +42,8 @@ class KeuOfflineTtsEngine(private val context: Context) {
     @Volatile private var released = false
 
     /**
-     * Downloads and verifies the voice files without loading the native synthesizer.
-     * The app can run this during idle startup on Wi-Fi so activation does not trigger
-     * the first large download.
+     * Copies the bundled voice files without loading the native synthesizer.
+     * The app runs this during startup so activation does not trigger a model download.
      */
     suspend fun prepareAssets(onStatus: (String) -> Unit = {}) {
         withContext(Dispatchers.IO) {
@@ -192,43 +183,55 @@ class KeuOfflineTtsEngine(private val context: Context) {
         tts = null
     }
 
+    /**
+     * Installs the verified male pt-BR voice and pronunciation data bundled in the APK.
+     * There are no first-use downloads on the user's device.
+     */
     private fun ensureVoiceFiles(onStatus: (String) -> Unit): File {
         val root = File(context.filesDir, "keumusic-voice").apply { mkdirs() }
         val finalDir = File(root, MODEL_DIR)
         if (isVoiceReady(finalDir)) return finalDir
 
-        onStatus("Preparando a voz masculina do Keu • download inicial de aproximadamente 75 MB...")
-        val staging = File(root, "$MODEL_DIR-staging").apply { deleteRecursively(); mkdirs() }
-        val modelArchive = File(root, "cadu-medium.tar.bz2")
-        download(MODEL_URL, modelArchive, MODEL_SHA256) { downloaded, total ->
-            val totalLabel = if (total > 0L) " de ${total / (1024 * 1024)} MB" else ""
-            onStatus("Baixando voz masculina do Keu: ${downloaded / (1024 * 1024)} MB$totalLabel")
+        onStatus("Preparando a voz masculina do Keu a partir dos arquivos do APK...")
+        val staging = File(root, "$MODEL_DIR-staging").apply {
+            deleteRecursively()
+            mkdirs()
         }
-        onStatus("Download concluído • extraindo o modelo de voz masculina...")
-        extractModel(modelArchive, staging)
-        modelArchive.delete()
-
-        onStatus("Instalando a pronúncia em português brasileiro...")
-        val espeakArchive = File(root, "espeak-ng-data.tar.bz2")
-        download(ESPEAK_URL, espeakArchive, null) { downloaded, total ->
-            val totalLabel = if (total > 0L) " de ${total / (1024 * 1024)} MB" else ""
-            onStatus("Baixando pronúncia pt-BR: ${downloaded / (1024 * 1024)} MB$totalLabel")
-        }
-        onStatus("Pronúncia pt-BR baixada • instalando arquivos de pronúncia...")
-        extractEspeakData(espeakArchive, File(staging, "espeak-ng-data"))
-        espeakArchive.delete()
-
-        onStatus("Finalizando instalação e verificando os arquivos da voz...")
-        if (!isVoiceReady(staging)) {
+        try {
+            val assetRoot = "keumusic-voice/$MODEL_DIR"
+            copyAssetTree(assetRoot, staging)
+            if (!isVoiceReady(staging)) {
+                error("Os arquivos da voz masculina incluídos no APK estão incompletos.")
+            }
+            finalDir.deleteRecursively()
+            if (!staging.renameTo(finalDir)) {
+                staging.copyRecursively(finalDir, overwrite = true)
+                staging.deleteRecursively()
+            }
+            onStatus("Voz masculina offline pt-BR instalada • Keu está pronto para responder.")
+            return finalDir
+        } catch (error: Exception) {
             staging.deleteRecursively()
-            error("Os arquivos da voz Cadu ficaram incompletos. Tente novamente com uma conexão estável.")
+            throw IllegalStateException(
+                "Não encontrei a voz masculina offline dentro deste APK. Reinstale a versão completa do KeuMusic.",
+                error,
+            )
         }
-        finalDir.deleteRecursively()
-        if (!staging.renameTo(finalDir)) {
-            staging.copyRecursively(finalDir, overwrite = true)
-            staging.deleteRecursively()
+    }
+
+    private fun copyAssetTree(assetPath: String, destination: File) {
+        val children = context.assets.list(assetPath).orEmpty()
+        if (children.isNotEmpty()) {
+            destination.mkdirs()
+            children.forEach { child ->
+                copyAssetTree("$assetPath/$child", File(destination, child))
+            }
+        } else {
+            destination.parentFile?.mkdirs()
+            context.assets.open(assetPath).use { input ->
+                FileOutputStream(destination).use { output -> input.copyTo(output) }
+            }
         }
-        return finalDir
     }
 
     private fun isVoiceReady(dir: File): Boolean =
@@ -236,133 +239,7 @@ class KeuOfflineTtsEngine(private val context: Context) {
             File(dir, "tokens.txt").let { it.isFile && it.length() > 500L } &&
             File(dir, "espeak-ng-data/phontab").isFile
 
-    private fun download(
-        url: String,
-        destination: File,
-        expectedSha256: String?,
-        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
-    ) {
-        val part = File(destination.path + ".part")
-        part.delete()
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 25_000
-            readTimeout = 90_000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "KeuMusic-Android")
-        }
-        try {
-            connection.connect()
-            if (connection.responseCode !in 200..299) error("Download da voz falhou: HTTP ${connection.responseCode}.")
-            val totalBytes = connection.contentLengthLong
-            var downloadedBytes = 0L
-            var nextReportAt = 2L * 1024L * 1024L
-            connection.inputStream.use { input ->
-                FileOutputStream(part).use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                        downloadedBytes += read
-                        if (downloadedBytes >= nextReportAt) {
-                            onProgress(downloadedBytes, totalBytes)
-                            nextReportAt = downloadedBytes + 2L * 1024L * 1024L
-                        }
-                    }
-                }
-            }
-            onProgress(downloadedBytes, totalBytes)
-        } finally {
-            connection.disconnect()
-        }
-        if (!part.isFile || part.length() < 100_000L) {
-            part.delete()
-            error("O arquivo de voz foi baixado incompleto.")
-        }
-        if (expectedSha256 != null) {
-            val messageDigest = MessageDigest.getInstance("SHA-256")
-            part.inputStream().buffered().use { input ->
-                val buffer = ByteArray(64 * 1024)
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    messageDigest.update(buffer, 0, read)
-                }
-            }
-            val digest = messageDigest.digest().joinToString("") { "%02x".format(it) }
-            if (!digest.equals(expectedSha256, ignoreCase = true)) {
-                part.delete()
-                error("A verificação de segurança do modelo de voz falhou.")
-            }
-        }
-        destination.delete()
-        if (!part.renameTo(destination)) {
-            part.copyTo(destination, overwrite = true)
-            part.delete()
-        }
-    }
 
-    private fun extractModel(archive: File, destination: File) {
-        var modelFound = false
-        var tokensFound = false
-        var extracted = 0L
-        TarArchiveInputStream(BufferedInputStream(BZip2CompressorInputStream(archive.inputStream()))).use { tar ->
-            while (true) {
-                val entry = tar.nextTarEntry ?: break
-                if (!entry.isFile) continue
-                val name = entry.name.substringAfterLast('/')
-                val targetName = when (name) {
-                    MODEL_FILE -> MODEL_FILE
-                    "tokens.txt" -> "tokens.txt"
-                    else -> null
-                } ?: continue
-                val target = File(destination, targetName)
-                extracted += copyEntry(tar, target)
-                if (extracted > MAX_EXTRACTED_BYTES) error("Pacote de voz excedeu o limite esperado.")
-                if (targetName == MODEL_FILE) modelFound = target.length() > 20_000_000L
-                if (targetName == "tokens.txt") tokensFound = target.length() > 500L
-            }
-        }
-        if (!modelFound || !tokensFound) error("O pacote Cadu não contém o modelo e os tokens esperados.")
-    }
-
-    private fun extractEspeakData(archive: File, destination: File) {
-        destination.mkdirs()
-        val base = destination.canonicalFile
-        var extracted = 0L
-        var files = 0
-        TarArchiveInputStream(BufferedInputStream(BZip2CompressorInputStream(archive.inputStream()))).use { tar ->
-            while (true) {
-                val entry = tar.nextTarEntry ?: break
-                if (!entry.isFile) continue
-                val normalized = entry.name.removePrefix("./").trimStart('/')
-                val relative = if (normalized.startsWith("espeak-ng-data/")) normalized.removePrefix("espeak-ng-data/") else normalized
-                if (relative.isBlank()) continue
-                val target = File(destination, relative)
-                if (!target.canonicalFile.path.startsWith(base.path + File.separator)) {
-                    error("O pacote de pronúncia contém um caminho inválido.")
-                }
-                extracted += copyEntry(tar, target)
-                files++
-                if (extracted > MAX_EXTRACTED_BYTES || files > 20_000) error("Pacote de pronúncia excedeu o limite esperado.")
-            }
-        }
-    }
-
-    private fun copyEntry(input: TarArchiveInputStream, target: File): Long {
-        target.parentFile?.mkdirs()
-        var total = 0L
-        FileOutputStream(target).use { output ->
-            val buffer = ByteArray(32 * 1024)
-            while (true) {
-                val read = input.read(buffer)
-                if (read < 0) break
-                total += read
-                output.write(buffer, 0, read)
-            }
-        }
-        return total
-    }
 }
 
 
