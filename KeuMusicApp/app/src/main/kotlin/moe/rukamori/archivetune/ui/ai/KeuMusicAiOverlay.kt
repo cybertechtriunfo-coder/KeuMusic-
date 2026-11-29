@@ -264,7 +264,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                         }
                         if (bubbleMessage.isNotBlank()) {
                             Text(
-                                text = "${when (emotion) { KeuEmotion.HAPPY -> "😊"; KeuEmotion.THINKING -> "🤔"; KeuEmotion.LISTENING -> "👂"; KeuEmotion.SPEAKING -> "💬"; else -> "💙" }} $bubbleMessage",
+                                text = "${when (emotion) { KeuEmotion.HAPPY -> "😊"; KeuEmotion.THINKING -> "🤔"; KeuEmotion.LISTENING -> "👂"; KeuEmotion.SPEAKING -> "💬"; KeuEmotion.SAD -> "🥺"; KeuEmotion.ANGRY -> "😠"; else -> "💙" }} $bubbleMessage",
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(Color(0xB51A4260))
@@ -335,7 +335,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                                 .padding(horizontal = 11.dp, vertical = 8.dp),
                         ) {
                             Text(
-                                "${when (emotion) { KeuEmotion.HAPPY -> "😊"; KeuEmotion.THINKING -> "🤔"; KeuEmotion.LISTENING -> "👂"; KeuEmotion.SPEAKING -> "💬"; else -> "💙" }} $bubbleMessage",
+                                "${when (emotion) { KeuEmotion.HAPPY -> "😊"; KeuEmotion.THINKING -> "🤔"; KeuEmotion.LISTENING -> "👂"; KeuEmotion.SPEAKING -> "💬"; KeuEmotion.SAD -> "🥺"; KeuEmotion.ANGRY -> "😠"; else -> "💙" }} $bubbleMessage",
                                 color = Color.White,
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 3,
