@@ -113,7 +113,7 @@ object KeuMusicAiBrain {
                 if (answer.isBlank()) throw AiServiceException("A inteligência retornou uma resposta vazia.")
                 context.getSharedPreferences(FailoverPrefs, Context.MODE_PRIVATE)
                     .edit().remove(cooldownKey).apply()
-                return@withContext answer
+                return@withTimeout answer
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
