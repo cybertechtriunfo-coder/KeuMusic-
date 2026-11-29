@@ -243,7 +243,13 @@ class KeuOfflineSpeechEngine(private val context: Context) {
             var speechFrames = 0
             while (running && !released) {
                 val count = record.read(frame, 0, frame.size)
-                if (count <= 0) continue
+                if (count == AudioRecord.ERROR_DEAD_OBJECT) {
+                    error("O microfone foi desconectado pelo Android.")
+                }
+                if (count < 0) {
+                    error("Falha ao ler áudio do microfone (código $count).")
+                }
+                if (count == 0) continue
                 if (outputActive) {
                     preRoll.clear()
                     utterance.clear()
