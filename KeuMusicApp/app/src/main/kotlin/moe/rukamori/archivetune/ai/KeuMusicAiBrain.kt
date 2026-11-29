@@ -39,6 +39,12 @@ object KeuMusicAiBrain {
         question: String,
         recentHistory: List<String> = emptyList(),
     ): String = withContext(Dispatchers.IO) {
+        val requestStartedAt = System.currentTimeMillis()
+        val localDecision = KeuAiLocalFirstRouter.decide(question)
+        localDecision.answer?.let { answer ->
+            KeuAiTraceStore.record(context, KeuAiRoute.LOCAL_RULES, System.currentTimeMillis() - requestStartedAt, true)
+            return@withContext answer
+        }
         val preferences = context.dataStore.data.first()
         val selectedProvider = preferences[AiProviderKey].toEnum(AiProvider.NONE)
         val selectedModel = if (selectedProvider == AiProvider.CUSTOM) {
@@ -113,14 +119,22 @@ object KeuMusicAiBrain {
         // paste API keys into the app. Configured providers remain as automatic backup.
         try {
             val centralAnswer = AiTextService.completeCentral(contextualQuestion, recentHistory).trim()
-            if (centralAnswer.isNotBlank()) return@withTimeout centralAnswer
+            if (centralAnswer.isNotBlank()) {
+                KeuAiTraceStore.record(context, KeuAiRoute.CENTRAL_BRAIN, System.currentTimeMillis() - requestStartedAt, true)
+                return@withTimeout centralAnswer
+            }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
+            KeuAiTraceStore.record(context, KeuAiRoute.CENTRAL_BRAIN, System.currentTimeMillis() - requestStartedAt, false)
             failures += "KeuMusic IA central: ${error.message.orEmpty().take(100)}"
         }
 
-        if (candidates.isEmpty()) return@withTimeout offlineReply(question)
+        if (candidates.isEmpty()) {
+            val answer = offlineReply(question)
+            KeuAiTraceStore.record(context, KeuAiRoute.LOCAL_OFFLINE_FALLBACK, System.currentTimeMillis() - requestStartedAt, true)
+            return@withTimeout answer
+        }
 
         for (candidate in candidates.take(3)) {
             val cooldownKey = "until_${candidate.provider.name}"
@@ -147,6 +161,7 @@ object KeuMusicAiBrain {
                 if (answer.isBlank()) throw AiServiceException("A inteligência retornou uma resposta vazia.")
                 context.getSharedPreferences(FailoverPrefs, Context.MODE_PRIVATE)
                     .edit().remove(cooldownKey).apply()
+                KeuAiTraceStore.record(context, KeuAiRoute.PROVIDER_FALLBACK, System.currentTimeMillis() - requestStartedAt, true)
                 return@withTimeout answer
             } catch (error: CancellationException) {
                 throw error
@@ -172,6 +187,7 @@ object KeuMusicAiBrain {
         )
         }
         } catch (timeout: TimeoutCancellationException) {
+            KeuAiTraceStore.record(context, KeuAiRoute.CENTRAL_BRAIN, System.currentTimeMillis() - requestStartedAt, false)
             return@withContext "A conexão inteligente está indisponível para perguntas gerais. Os comandos de música continuam locais: diga tocar uma música, próxima, anterior, pausar ou continuar."
         }
     }
