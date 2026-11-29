@@ -195,15 +195,19 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                 val startY = if (avatarY.isNaN()) (maxHeightPx - avatarSizePx - marginPx).coerceAtLeast(0f) else avatarY
                 val emotion = remember(aiSpeaking, voiceStatus, lastTranscript, assistantMessage, bubbleMessage) {
                     val moodText = (assistantMessage + " " + bubbleMessage + " " + lastTranscript).lowercase()
-                    when {
-                        aiSpeaking -> KeuEmotion.SPEAKING
-                        voiceStatus.contains("pens", true) || voiceStatus.contains("analis", true) -> KeuEmotion.THINKING
-                        voiceStatus.contains("escut", true) || voiceStatus.contains("microfone", true) -> KeuEmotion.LISTENING
+                    val detectedMood = when {
                         listOf("sinto muito", "lamento", "triste", "infelizmente", "me desculpa", "que pena").any(moodText::contains) -> KeuEmotion.SAD
                         listOf("com raiva", "irritado", "irritante", "absurdo", "não aceito", "nao aceito", "inaceitável", "inaceitavel").any(moodText::contains) -> KeuEmotion.ANGRY
                         listOf("parabéns", "parabens", "que ótimo", "que otimo", "excelente", "adorei", "fico feliz", "obrigado", "obrigada", "legal", "perfeito").any(moodText::contains) -> KeuEmotion.HAPPY
                         moodText.contains("?") || listOf("vou verificar", "deixe-me pensar", "vamos analisar").any(moodText::contains) -> KeuEmotion.THINKING
                         else -> KeuEmotion.CALM
+                    }
+                    when {
+                        aiSpeaking && detectedMood != KeuEmotion.CALM -> detectedMood
+                        aiSpeaking -> KeuEmotion.SPEAKING
+                        voiceStatus.contains("pens", true) || voiceStatus.contains("analis", true) -> KeuEmotion.THINKING
+                        voiceStatus.contains("escut", true) || voiceStatus.contains("microfone", true) -> KeuEmotion.LISTENING
+                        else -> detectedMood
                     }
                 }
 
@@ -245,6 +249,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                         HologramFace(
                             size = (154f * avatarScale).dp,
                             pulse = pulse,
+                            speaking = aiSpeaking,
                             emotion = emotion,
                             gazeX = gazeX,
                             gazeY = gazeY,
@@ -295,6 +300,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                         HologramFace(
                             size = avatarSize,
                             pulse = pulse,
+                            speaking = aiSpeaking,
                             emotion = emotion,
                             gazeX = gazeX,
                             gazeY = gazeY,
@@ -419,6 +425,7 @@ private fun EmotionGlyph(modifier: Modifier = Modifier, emotion: KeuEmotion, pul
 private fun HologramFace(
     size: Dp,
     pulse: Float,
+    speaking: Boolean,
     emotion: KeuEmotion,
     gazeX: Float,
     gazeY: Float,
@@ -430,7 +437,7 @@ private fun HologramFace(
     Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
         KeuRobotAvatar(
             size = size,
-            speaking = emotion == KeuEmotion.SPEAKING,
+            speaking = speaking,
             listening = emotion == KeuEmotion.LISTENING,
             emotion = emotion.ordinal,
             pulse = pulse,
