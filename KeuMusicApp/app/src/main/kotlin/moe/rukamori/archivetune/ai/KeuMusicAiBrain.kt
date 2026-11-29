@@ -84,7 +84,7 @@ object KeuMusicAiBrain {
             explique isso com honestidade e oriente o usuário para a área mais próxima. Quando pedirem para abrir uma área,
             o app tenta navegar localmente; não diga que abriu se o comando não tiver sido executado.
         """.trimIndent()
-        val contextualQuestion = "Contexto do KeuMusic:\\n$appMap\\nPedido do usuário: $question"
+        val contextualQuestion = "Contexto do KeuMusic:\n$appMap\nPedido do usuário: $question"
         val systemPrompt = """
             Você é KeuMusic, também chamado de Keu, o assistente virtual masculino do aplicativo KeuMusic.
             Você foi criado por Cleudeson Soares, idealizador do KeuMusic.
