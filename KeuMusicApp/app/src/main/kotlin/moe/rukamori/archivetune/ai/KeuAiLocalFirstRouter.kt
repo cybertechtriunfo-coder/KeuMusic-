@@ -9,6 +9,7 @@
 package moe.rukamori.archivetune.ai
 
 import android.content.Context
+import moe.rukamori.archivetune.ui.ai.KeuLongTermMemory
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.Normalizer
@@ -26,6 +27,32 @@ internal data class KeuAiRouteDecision(
 )
 
 internal object KeuAiLocalFirstRouter {
+    fun decide(context: Context, question: String): KeuAiRouteDecision {
+        val standardDecision = decide(question)
+        if (standardDecision.answer != null || !asksMemory(question)) return standardDecision
+
+        val preferences = context.getSharedPreferences("keumusic_ai_private_memory", Context.MODE_PRIVATE)
+        val memoryEnabled = preferences.getBoolean("memory_enabled", false)
+        val rememberedFacts = if (memoryEnabled) KeuLongTermMemory.find(context).take(5) else emptyList()
+        val answer = when {
+            !memoryEnabled ->
+                "A memória local está desativada, senhor. Quando estiver ativada, posso guardar lembranças neste aparelho."
+            rememberedFacts.isEmpty() ->
+                "Ainda não tenho lembranças salvas, senhor. Posso guardar informações quando a memória local estiver ativada."
+            else ->
+                "Estas são algumas coisas que tenho salvas sobre você: " + rememberedFacts.joinToString("; ") + "."
+        }
+        return KeuAiRouteDecision(KeuAiRoute.LOCAL_RULES, answer)
+    }
+
+    private fun asksMemory(question: String): Boolean {
+        val value = normalize(question)
+        return listOf(
+            "o que voce lembra", "o que lembra de mim", "o que voce sabe sobre mim",
+            "quais coisas voce sabe sobre mim", "minhas lembrancas", "minha memoria",
+        ).any(value::contains)
+    }
+
     fun decide(question: String): KeuAiRouteDecision {
         val normalized = normalize(question)
         if (normalized.isBlank()) {
