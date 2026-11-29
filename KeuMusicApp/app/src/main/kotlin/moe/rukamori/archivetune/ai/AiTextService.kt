@@ -28,7 +28,7 @@ class AiServiceException(
 ) : Exception(message, cause)
 
 object AiTextService {
-    private const val KeuCentralChatEndpoint = "https://keumusic-ia-voice-v2.cybertriunfo.workers.dev/v1/chat"
+    private const val KeuCentralChatEndpoint = "https://keumusic-ia-voice-v2.cybertech-triunfo.workers.dev/v1/chat"
     private const val OpenAiEndpoint = "https://api.openai.com/v1/chat/completions"
     private const val OpenAiModelsEndpoint = "https://api.openai.com/v1/models"
     private const val GeminiBaseEndpoint = "https://generativelanguage.googleapis.com/v1beta"
