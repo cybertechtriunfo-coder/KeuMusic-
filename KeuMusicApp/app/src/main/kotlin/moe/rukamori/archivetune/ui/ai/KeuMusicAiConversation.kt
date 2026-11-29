@@ -570,7 +570,7 @@ fun KeuMusicAiConversation(
                         "",
                     )
                     .trim()
-                    .removeSurrounding("\\"")
+                    .removeSurrounding("\"")
                     .removeSurrounding("'")
                 if (query.isNotBlank()) {
                     onVoiceSearch(query)
