@@ -411,6 +411,14 @@ private fun EmotionGlyph(modifier: Modifier = Modifier, emotion: KeuEmotion, pul
                     moveTo(size.width * 0.39f, size.height * 0.57f)
                     quadraticTo(size.width * 0.5f, size.height * 0.78f, size.width * 0.61f, size.height * 0.57f)
                 }
+                KeuEmotion.SAD -> {
+                    moveTo(size.width * 0.32f, size.height * 0.70f)
+                    quadraticTo(size.width * 0.5f, size.height * 0.48f, size.width * 0.68f, size.height * 0.70f)
+                }
+                KeuEmotion.ANGRY -> {
+                    moveTo(size.width * 0.34f, size.height * 0.66f)
+                    lineTo(size.width * 0.66f, size.height * 0.66f)
+                }
                 KeuEmotion.CALM -> {
                     moveTo(size.width * 0.38f, size.height * 0.64f)
                     lineTo(size.width * 0.62f, size.height * 0.64f)
