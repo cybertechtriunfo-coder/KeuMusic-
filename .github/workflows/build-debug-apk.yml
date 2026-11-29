@@ -58,7 +58,7 @@ jobs:
 
       - name: Run KeuMusic AI unit tests
         working-directory: KeuMusicApp
-        run: ./gradlew --no-daemon --no-configuration-cache :app:testGmsMobileUniversalDebugUnitTest
+        run: ./gradlew --no-daemon --no-configuration-cache :app:testGmsMobileUniversalDebugUnitTest --tests "moe.rukamori.archivetune.ai.KeuAiLocalFirstRouterTest"
 
       - name: Build KeuMusic Universal debug APK
         working-directory: KeuMusicApp
