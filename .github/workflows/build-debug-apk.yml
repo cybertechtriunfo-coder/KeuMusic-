@@ -16,6 +16,7 @@ on:
       - work/keumusic-ai-opencompanion-adapt-20261126
       - feature/keutv90-in-app-20261128
       - feat/keumusic-hologram-companion-20261128
+      - feat/openjarvis-local-first-adaptation-20261129
   workflow_dispatch:
 
 permissions:
