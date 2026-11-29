@@ -283,6 +283,147 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+
+/*
+ * Bundle the Portuguese speech recognizer and male offline voice inside the APK.
+ * Model downloads happen on the build runner, never on the user's phone.
+ */
+val keuVoiceAssetsDir = layout.buildDirectory.dir("generated/keumusicVoiceAssets/main")
+val prepareKeuVoiceAssets by tasks.registering {
+    outputs.dir(keuVoiceAssetsDir)
+    doLast {
+        val assetsRoot = keuVoiceAssetsDir.get().asFile
+        val whisperTarget = File(assetsRoot, "keumusic-voice/whisper-tiny")
+        val piperTarget = File(assetsRoot, "keumusic-voice/piper-pt-br-cadu-medium")
+        val complete = listOf(
+            File(whisperTarget, "tiny-encoder.int8.onnx"),
+            File(whisperTarget, "tiny-decoder.int8.onnx"),
+            File(whisperTarget, "tiny-tokens.txt"),
+            File(piperTarget, "pt_BR-cadu-medium.onnx"),
+            File(piperTarget, "tokens.txt"),
+            File(piperTarget, "espeak-ng-data/phontab"),
+        ).all { it.isFile && it.length() > 100L }
+        if (complete) return@doLast
+
+        val work = File(layout.buildDirectory.get().asFile, "keumusicVoiceModelBuild").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+
+        fun download(url: String, name: String, expectedSha256: String? = null): File {
+            val destination = File(work, name)
+            val connection = URI(url).toURL().openConnection() as java.net.HttpURLConnection
+            connection.connectTimeout = 30_000
+            connection.readTimeout = 120_000
+            connection.instanceFollowRedirects = true
+            connection.setRequestProperty("User-Agent", "KeuMusic-Android-Build")
+            try {
+                connection.connect()
+                check(connection.responseCode in 200..299) {
+                    "Could not download bundled KeuMusic voice asset: HTTP ${connection.responseCode}"
+                }
+                connection.inputStream.use { input ->
+                    destination.outputStream().buffered().use { output ->
+                        val buffer = ByteArray(128 * 1024)
+                        var total = 0L
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                            total += count
+                            if (total % (16L * 1024L * 1024L) < count) {
+                                logger.lifecycle("KeuMusic voice assets: ${name} ${total / (1024 * 1024)} MB")
+                            }
+                        }
+                    }
+                }
+            } finally {
+                connection.disconnect()
+            }
+            check(destination.isFile && destination.length() > 1_000_000L) {
+                "Bundled KeuMusic asset download is incomplete: $name"
+            }
+            if (expectedSha256 != null) {
+                val digest = MessageDigest.getInstance("SHA-256").digest(destination.readBytes())
+                    .joinToString("") { "%02x".format(it) }
+                check(digest.equals(expectedSha256, ignoreCase = true)) {
+                    "SHA-256 validation failed for bundled KeuMusic asset $name"
+                }
+            }
+            return destination
+        }
+
+        fun extractTar(archive: File, destination: File) {
+            destination.mkdirs()
+            val process = ProcessBuilder(
+                "tar", "-xjf", archive.absolutePath, "-C", destination.absolutePath,
+            ).redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            check(process.waitFor() == 0) { "Could not extract ${archive.name}: $output" }
+        }
+
+        fun extractZip(archive: File, destination: File) {
+            destination.mkdirs()
+            val process = ProcessBuilder(
+                "unzip", "-q", archive.absolutePath, "-d", destination.absolutePath,
+            ).redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            check(process.waitFor() == 0) { "Could not extract ${archive.name}: $output" }
+        }
+
+        val whisperArchive = download(
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.tar.bz2",
+            "whisper-tiny.tar.bz2",
+        )
+        val whisperExtracted = File(work, "whisper-extracted")
+        extractTar(whisperArchive, whisperExtracted)
+        fun findFile(root: File, name: String): File =
+            root.walkTopDown().firstOrNull { it.isFile && it.name == name }
+                ?: error("Required bundled model file is missing: $name")
+        whisperTarget.mkdirs()
+        listOf("tiny-encoder.int8.onnx", "tiny-decoder.int8.onnx", "tiny-tokens.txt")
+            .forEach { findFile(whisperExtracted, it).copyTo(File(whisperTarget, it), overwrite = true) }
+
+        val piperArchive = download(
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-pt_BR-cadu-medium.tar.bz2",
+            "piper-cadu-medium.tar.bz2",
+            "aba78157d4b89acc17ddef15a70f4b2474f4c189d4de6035002ac7fec9d5d303",
+        )
+        val piperExtracted = File(work, "piper-extracted")
+        extractTar(piperArchive, piperExtracted)
+        piperTarget.mkdirs()
+        listOf("pt_BR-cadu-medium.onnx", "tokens.txt")
+            .forEach { findFile(piperExtracted, it).copyTo(File(piperTarget, it), overwrite = true) }
+
+        val espeakArchive = download(
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/espeak-ng-data.zip",
+            "espeak-ng-data.zip",
+            "bc4525eafe31b4e3f5e43aea495f3169e97dd2544f1bbfe95514ce8a61baee39",
+        )
+        val espeakExtracted = File(work, "espeak-extracted")
+        extractZip(espeakArchive, espeakExtracted)
+        val phontab = findFile(espeakExtracted, "phontab")
+        phontab.parentFile!!.copyRecursively(File(piperTarget, "espeak-ng-data"), overwrite = true)
+
+        check(complete.not() || listOf(
+            File(whisperTarget, "tiny-encoder.int8.onnx"),
+            File(whisperTarget, "tiny-decoder.int8.onnx"),
+            File(whisperTarget, "tiny-tokens.txt"),
+            File(piperTarget, "pt_BR-cadu-medium.onnx"),
+            File(piperTarget, "tokens.txt"),
+            File(piperTarget, "espeak-ng-data/phontab"),
+        ).all { it.isFile && it.length() > 100L }) {
+            "The bundled KeuMusic voice assets failed validation."
+        }
+        logger.lifecycle("Bundled offline Portuguese recognition and male voice assets are ready for the APK.")
+    }
+}
+
+android.sourceSets.getByName("main").assets.srcDir(keuVoiceAssetsDir)
+tasks.named("preBuild").configure {
+    dependsOn(prepareKeuVoiceAssets)
+}
+
 val sherpaVersion = "1.13.8"
 val sherpaAar = file("libs/sherpa-onnx-$sherpaVersion.aar")
 val sherpaSha256 = "633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96"
