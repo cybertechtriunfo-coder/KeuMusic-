@@ -558,10 +558,19 @@ fun KeuMusicAiConversation(
                 command.startsWith("encontra ") || command.startsWith("quero escutar ") ||
                 command.startsWith("coloca pra tocar ") || command.startsWith("bota pra tocar ") ||
                 command.startsWith("toca pra mim ") || command.startsWith("toca ai ") -> {
-                val query = command
-                    .replace(Regex("^(coloca pra tocar|bota pra tocar|toca pra mim|toca ai|bota|toca|tocar|quero tocar|toque|coloca|reproduz|procura|procure|busca|encontra|quero ouvir|quero escutar)\\s+"), "")
-                    .replace(Regex("^(pra mim|para mim|a musica|uma musica|musica|o album|album|a faixa|faixa)\\s+"), "")
+                // Detect with the normalized command, but search with the original
+                // spoken wording so accents, titles and artist names are preserved.
+                val query = rawCommand.trim()
+                    .replace(
+                        Regex("(?i)^(coloca\\s+pra\\s+tocar|bota\\s+pra\\s+tocar|toca\\s+pra\\s+mim|toca\\s+ai|bota|toca|tocar|quero\\s+tocar|toque|coloca|reproduz|procura|procure|busca|encontra|quero\\s+ouvir|quero\\s+escutar)\\s+"),
+                        "",
+                    )
+                    .replace(
+                        Regex("(?i)^(pra\\s+mim|para\\s+mim|a\\s+m[uú]sica|uma\\s+m[uú]sica|m[uú]sica|o\\s+[aá]lbum|[aá]lbum|a\\s+faixa|faixa)\\s+"),
+                        "",
+                    )
                     .trim()
+                    .trim('"', '\\'')
                 if (query.isNotBlank()) {
                     onVoiceSearch(query)
                     showMusicAction("Procurando $query. 🎵")
