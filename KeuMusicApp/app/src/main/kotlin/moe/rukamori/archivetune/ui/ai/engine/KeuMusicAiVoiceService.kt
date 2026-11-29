@@ -10,7 +10,9 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -26,11 +28,24 @@ import androidx.core.content.ContextCompat
  */
 class KeuMusicAiVoiceService : Service() {
     private lateinit var speechEngine: KeuOfflineSpeechEngine
+    private val outputReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) {
+            if (intent?.action == ACTION_OUTPUT_ACTIVE) {
+                speechEngine.setOutputActive(intent.getBooleanExtra(EXTRA_OUTPUT_ACTIVE, false))
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
         speechEngine = KeuOfflineSpeechEngine(applicationContext)
+        ContextCompat.registerReceiver(
+            this,
+            outputReceiver,
+            IntentFilter(ACTION_OUTPUT_ACTIVE),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -40,11 +55,6 @@ class KeuMusicAiVoiceService : Service() {
                 speechEngine.stop()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
-            }
-            ACTION_OUTPUT_ACTIVE -> {
-                speechEngine.setOutputActive(
-                    intent.getBooleanExtra(EXTRA_OUTPUT_ACTIVE, false),
-                )
             }
         }
         return START_NOT_STICKY
@@ -112,6 +122,7 @@ class KeuMusicAiVoiceService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(outputReceiver) }
         if (::speechEngine.isInitialized) speechEngine.release()
         super.onDestroy()
     }
