@@ -162,9 +162,12 @@ object KeuMusicAiBrain {
                 "Olá! Estou por aqui e pronto para ajudar. Pode falar comigo sobre suas músicas ou pedir um comando de reprodução."
             normalized.contains("quem criou") || normalized.contains("seu criador") ->
                 "Fui criado por Cleudeson Soares, idealizador do KeuMusic."
+            normalized.contains("nao sei o que fazer") || normalized.contains("o que tem pra fazer") ||
+                normalized.contains("me indica algo") || normalized.contains("me recomenda algo") ->
+                "Se estiver em dúvida, abra a aba Explorar. Lá você pode descobrir músicas, artistas, álbuns, playlists, rádio e vídeos. Se quiser, também posso ajudar a escolher o que ouvir."
             normalized.contains("o que você faz") || normalized.contains("o que voce faz") ||
                 normalized.contains("o que pode fazer") || normalized.contains("ajuda") ->
-                "Posso ajudar a controlar sua música: tocar uma faixa ou artista, avançar, voltar, pausar, continuar, embaralhar e repetir. Também posso conversar quando a conexão inteligente estiver disponível."
+                "Posso ajudar com o KeuMusic e também conversar sobre assuntos gerais quando a conexão inteligente estiver ativa. Para começar, você pode pedir uma música, avançar, voltar, pausar, continuar, embaralhar ou repetir. Se estiver em dúvida sobre o aplicativo, abra a aba Explorar e descubra os recursos disponíveis."
             normalized.contains("seu nome") || normalized.contains("quem é você") || normalized.contains("quem e voce") ->
                 "Sou o KeuMusic, mas pode me chamar de Keu. Fui criado por Cleudeson Soares."
             else ->
