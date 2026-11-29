@@ -36,6 +36,12 @@ internal fun KeuRobotAvatar(size: Dp, speaking: Boolean, listening: Boolean, emo
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
     }
     val transition = rememberInfiniteTransition(label = "keuRobotFace")
+    val blink by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(animation = tween(95, delayMillis = 3_100)),
+        label = "keuRobotBlink",
+    )
     val mouth by transition.animateFloat(
         initialValue = 0.15f,
         targetValue = 1f,
@@ -61,6 +67,16 @@ internal fun KeuRobotAvatar(size: Dp, speaking: Boolean, listening: Boolean, emo
                     val x = center.x - mouthWidth * 0.38f + i * mouthWidth * 0.126f
                     drawRoundRect(Color(0xFF00D9FF).copy(alpha = 0.85f + 0.15f * pulse), Offset(x, center.y - barHeight / 2f), Size(w * 0.018f, barHeight), androidx.compose.ui.geometry.CornerRadius(w * 0.009f))
                 }
+            }
+            // Brief eyelid sweep creates a natural blink without replacing the supplied artwork.
+            for (side in 0..1) {
+                val eyeLeft = if (side == 0) w * 0.245f else w * 0.565f
+                drawRoundRect(
+                    Color(0xFF030A11).copy(alpha = blink),
+                    Offset(eyeLeft, h * 0.445f),
+                    Size(w * 0.19f, h * 0.105f),
+                    androidx.compose.ui.geometry.CornerRadius(w * 0.055f),
+                )
             }
             val eyeTint = when (emotion) {
                 1 -> Color(0xFF53FFD4)
