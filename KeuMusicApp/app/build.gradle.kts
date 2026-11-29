@@ -344,8 +344,16 @@ val prepareKeuVoiceAssets by tasks.registering {
                 "Bundled KeuMusic asset download is incomplete: $name"
             }
             if (expectedSha256 != null) {
-                val digest = MessageDigest.getInstance("SHA-256").digest(destination.readBytes())
-                    .joinToString("") { "%02x".format(it) }
+                val messageDigest = MessageDigest.getInstance("SHA-256")
+                destination.inputStream().buffered().use { input ->
+                    val buffer = ByteArray(128 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        messageDigest.update(buffer, 0, count)
+                    }
+                }
+                val digest = messageDigest.digest().joinToString("") { "%02x".format(it) }
                 check(digest.equals(expectedSha256, ignoreCase = true)) {
                     "SHA-256 validation failed for bundled KeuMusic asset $name"
                 }
@@ -405,7 +413,7 @@ val prepareKeuVoiceAssets by tasks.registering {
         val phontab = findFile(espeakExtracted, "phontab")
         phontab.parentFile!!.copyRecursively(File(piperTarget, "espeak-ng-data"), overwrite = true)
 
-        check(complete.not() || listOf(
+        check(listOf(
             File(whisperTarget, "tiny-encoder.int8.onnx"),
             File(whisperTarget, "tiny-decoder.int8.onnx"),
             File(whisperTarget, "tiny-tokens.txt"),
