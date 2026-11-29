@@ -71,6 +71,7 @@ fun KeuMusicAiConversation(
     voiceToggleRequest: Int = 0,
     onVoiceListeningChanged: (Boolean) -> Unit = {},
     onNavigate: (String) -> Unit = {},
+    onWelcomeSpoken: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val conversationScope = rememberCoroutineScope()
@@ -357,6 +358,9 @@ fun KeuMusicAiConversation(
                     onDone = {
                         onDone()
                         voiceStatus = "Keu falou • voz oficial ElevenLabs"
+                        // Only acknowledge the first-run greeting after ElevenLabs has
+                        // actually completed playback. A network failure must not consume it.
+                        if (answer.startsWith("Olá! Eu sou o KeuMusic")) onWelcomeSpoken()
                     },
                 )
             } catch (cancelled: CancellationException) {
