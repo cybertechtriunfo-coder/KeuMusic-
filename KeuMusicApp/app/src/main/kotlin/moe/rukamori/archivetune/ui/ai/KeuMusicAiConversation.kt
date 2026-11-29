@@ -318,45 +318,10 @@ fun KeuMusicAiConversation(
 
     fun playAnswer(answer: String) {
         conversationScope.launch {
-            // Brief answers (especially player commands) are spoken by the
-            // bundled local voice for lower latency and offline reliability.
-            if (offlineVoiceReady && answer.length <= 180) {
-                ttsEngine.speak(
-                    text = answer,
-                    onStart = {
-                        voiceEngine.setOutputActive(true)
-                        onSpeakingChanged(true)
-                    },
-                    onDone = {
-                        voiceEngine.setOutputActive(false)
-                        onSpeakingChanged(false)
-                        voiceStatus = "Keu respondeu • voz masculina local rápida"
-                    },
-                    onError = { message ->
-                        voiceEngine.setOutputActive(false)
-                        onSpeakingChanged(false)
-                        voiceStatus = "Voz local indisponível ($message) • usando voz online."
-                        conversationScope.launch {
-                            try {
-                                cloudTtsEngine.speak(
-                                    text = answer,
-                                    onStart = {
-                                        voiceEngine.setOutputActive(true)
-                                        onSpeakingChanged(true)
-                                    },
-                                    onDone = {
-                                        voiceEngine.setOutputActive(false)
-                                        onSpeakingChanged(false)
-                                    },
-                                )
-                            } catch (_: Exception) {
-                                playSystemAnswer(answer)
-                            }
-                        }
-                    },
-                )
-                return@launch
-            }
+            // Keep one consistent identity: every spoken answer uses the official
+            // KeuMusic ElevenLabs voice. Do not switch to Piper or Android TTS
+            // for short answers, because that makes the assistant sound like a
+            // different person between commands and general conversation.
             try {
                 cloudTtsEngine.speak(
                     text = answer,
@@ -370,37 +335,13 @@ fun KeuMusicAiConversation(
                         voiceStatus = "Keu falou • voz oficial ElevenLabs"
                     },
                 )
-            } catch (cloudError: Exception) {
+            } catch (_: Exception) {
                 voiceEngine.setOutputActive(false)
                 onSpeakingChanged(false)
-                voiceStatus = "Voz online indisponível • ativando voz local de segurança."
-                try {
-                    ttsEngine.initialize { voiceStatus = it }
-                    ttsEngine.speak(
-                        text = answer,
-                        onStart = {
-                            voiceEngine.setOutputActive(true)
-                            onSpeakingChanged(true)
-                        },
-                        onDone = {
-                            voiceEngine.setOutputActive(false)
-                            onSpeakingChanged(false)
-                        },
-                        onError = { message ->
-                            voiceEngine.setOutputActive(false)
-                            onSpeakingChanged(false)
-                            voiceStatus = "A voz local falhou ($message). Tentando voz masculina do Android."
-                            playSystemAnswer(answer)
-                        },
-                    )
-                } catch (offlineError: Exception) {
-                    voiceStatus = "Voz local indisponível. Tentando alternativa masculina do Android."
-                    playSystemAnswer(answer)
-                }
+                voiceStatus = "A voz oficial KeuMusic está temporariamente indisponível. A resposta continua no histórico da conversa."
             }
         }
     }
-
     fun speak(answer: String) {
         onAssistantMessageChanged(answer)
         addConversationLine("KeuMusic", answer)
