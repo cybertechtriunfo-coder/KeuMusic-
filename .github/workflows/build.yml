@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - keumusic-audio-engine
+      - feat/openjarvis-local-first-adaptation-20261129
 
 jobs:
   build:
