@@ -459,11 +459,12 @@ fun KeuMusicAiConversation(
                 onResumePlayback()
                 speak("Pronto! A música está tocando novamente.")
             }
-            command.startsWith("toca ") || command.startsWith("coloca ") ||
+            command.startsWith("toca ") || command.startsWith("tocar ") ||
+                command.startsWith("quero tocar ") || command.startsWith("coloca ") ||
                 command.startsWith("quero ouvir ") || command.startsWith("reproduz ") ||
                 command.startsWith("toque ") -> {
                 val query = command
-                    .replace(Regex("^(toca|toque|coloca|reproduz|quero ouvir)\\s+"), "")
+                    .replace(Regex("^(toca|tocar|quero tocar|toque|coloca|reproduz|quero ouvir)\\s+"), "")
                     .replace(Regex("^(uma musica|musica|o album|album)\\s+"), "")
                     .trim()
                 if (query.isNotBlank()) {
