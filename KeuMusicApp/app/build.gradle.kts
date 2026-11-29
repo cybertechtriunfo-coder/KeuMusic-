@@ -288,11 +288,11 @@ ksp {
  * Bundle the Portuguese speech recognizer and male offline voice inside the APK.
  * Model downloads happen on the build runner, never on the user's phone.
  */
-val keuVoiceAssetsDir = layout.buildDirectory.dir("generated/keumusicVoiceAssets/main")
+val keuVoiceAssetsDir = layout.buildDirectory.dir("generated/keumusicVoiceAssets/main").get().asFile
 val prepareKeuVoiceAssets by tasks.registering {
     outputs.dir(keuVoiceAssetsDir)
     doLast {
-        val assetsRoot = keuVoiceAssetsDir.get().asFile
+        val assetsRoot = keuVoiceAssetsDir
         val whisperTarget = File(assetsRoot, "keumusic-voice/whisper-tiny")
         val piperTarget = File(assetsRoot, "keumusic-voice/piper-pt-br-cadu-medium")
         val complete = listOf(
