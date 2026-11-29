@@ -296,13 +296,13 @@ val prepareKeuVoiceAssets by tasks.registering {
         val whisperTarget = File(assetsRoot, "keumusic-voice/whisper-tiny")
         val piperTarget = File(assetsRoot, "keumusic-voice/piper-pt-br-cadu-medium")
         val complete = listOf(
-            File(whisperTarget, "tiny-encoder.int8.onnx"),
-            File(whisperTarget, "tiny-decoder.int8.onnx"),
-            File(whisperTarget, "tiny-tokens.txt"),
-            File(piperTarget, "pt_BR-cadu-medium.onnx"),
-            File(piperTarget, "tokens.txt"),
-            File(piperTarget, "espeak-ng-data/phontab"),
-        ).all { it.isFile && it.length() > 100L }
+            File(whisperTarget, "tiny-encoder.int8.onnx").let { it.isFile && it.length() > 10_000_000L },
+            File(whisperTarget, "tiny-decoder.int8.onnx").let { it.isFile && it.length() > 80_000_000L },
+            File(whisperTarget, "tiny-tokens.txt").let { it.isFile && it.length() > 700_000L },
+            File(piperTarget, "pt_BR-cadu-medium.onnx").let { it.isFile && it.length() > 20_000_000L },
+            File(piperTarget, "tokens.txt").let { it.isFile && it.length() > 500L },
+            File(piperTarget, "espeak-ng-data/phontab").let { it.isFile && it.length() > 100L },
+        ).all { it }
         if (complete) return@doLast
 
         val work = File(layout.buildDirectory.get().asFile, "keumusicVoiceModelBuild").apply {
@@ -414,13 +414,13 @@ val prepareKeuVoiceAssets by tasks.registering {
         phontab.parentFile!!.copyRecursively(File(piperTarget, "espeak-ng-data"), overwrite = true)
 
         check(listOf(
-            File(whisperTarget, "tiny-encoder.int8.onnx"),
-            File(whisperTarget, "tiny-decoder.int8.onnx"),
-            File(whisperTarget, "tiny-tokens.txt"),
-            File(piperTarget, "pt_BR-cadu-medium.onnx"),
-            File(piperTarget, "tokens.txt"),
-            File(piperTarget, "espeak-ng-data/phontab"),
-        ).all { it.isFile && it.length() > 100L }) {
+            File(whisperTarget, "tiny-encoder.int8.onnx").let { it.isFile && it.length() > 10_000_000L },
+            File(whisperTarget, "tiny-decoder.int8.onnx").let { it.isFile && it.length() > 80_000_000L },
+            File(whisperTarget, "tiny-tokens.txt").let { it.isFile && it.length() > 700_000L },
+            File(piperTarget, "pt_BR-cadu-medium.onnx").let { it.isFile && it.length() > 20_000_000L },
+            File(piperTarget, "tokens.txt").let { it.isFile && it.length() > 500L },
+            File(piperTarget, "espeak-ng-data/phontab").let { it.isFile && it.length() > 100L },
+        ).all { it }) {
             "The bundled KeuMusic voice assets failed validation."
         }
         logger.lifecycle("Bundled offline Portuguese recognition and male voice assets are ready for the APK.")
