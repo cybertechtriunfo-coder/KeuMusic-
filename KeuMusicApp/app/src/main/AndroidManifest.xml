@@ -216,6 +216,11 @@
         </provider>
 
         <service
+            android:name=".ui.ai.engine.KeuMusicAiVoiceService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
+        <service
             android:name=".playback.MusicService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback"
