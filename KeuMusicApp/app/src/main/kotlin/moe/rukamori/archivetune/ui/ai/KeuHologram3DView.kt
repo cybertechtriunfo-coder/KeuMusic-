@@ -176,8 +176,8 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
             drawHeadSphere(0.19f + eyeGazeX, 0.43f + eyeGazeY, 0.466f, 0.047f, 0.047f, 0.018f, 0.34f, 0.22f, 0.12f, 1f, headTurn)
             drawHeadSphere(-0.19f + eyeGazeX, 0.43f + eyeGazeY, 0.481f, 0.022f, 0.030f, 0.010f, 0.018f, 0.025f, 0.035f, 1f, headTurn)
             drawHeadSphere(0.19f + eyeGazeX, 0.43f + eyeGazeY, 0.481f, 0.022f, 0.030f, 0.010f, 0.018f, 0.025f, 0.035f, 1f, headTurn)
-            drawHeadSphere(-0.205f + eyeGazeX, 0.448 + eyeGazeY, 0.491f, 0.009f, 0.009f, 0.006f, 0.92f, 0.98f, 1f, 1f, headTurn)
-            drawHeadSphere(0.175f + eyeGazeX, 0.448 + gazeY, 0.491f, 0.009f, 0.009f, 0.006f, 0.92f, 0.98f, 1f, 1f, headTurn)
+            drawHeadSphere(-0.205f + eyeGazeX, 0.448f + eyeGazeY, 0.491f, 0.009f, 0.009f, 0.006f, 0.92f, 0.98f, 1f, 1f, headTurn)
+            drawHeadSphere(0.175f + eyeGazeX, 0.448f + gazeY, 0.491f, 0.009f, 0.009f, 0.006f, 0.92f, 0.98f, 1f, 1f, headTurn)
         }
         drawHeadSphere(0f, 0.28f, 0.455f, 0.055f, 0.115f, 0.065f, 0.20f, 0.64f, 0.78f, 1f, headTurn)
         drawHeadSphere(0f, 0.105f, 0.438f, 0.12f, mouthOpen, 0.028f, 0.035f, 0.012f, 0.022f, 1f, headTurn)
