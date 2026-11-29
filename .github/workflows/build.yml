@@ -5,6 +5,9 @@ on:
   push:
     branches:
       - feat/openjarvis-local-first-adaptation-20261129
+  pull_request:
+    branches:
+      - feat/keumusic-hologram-companion-20261128
 
 jobs:
   build:
