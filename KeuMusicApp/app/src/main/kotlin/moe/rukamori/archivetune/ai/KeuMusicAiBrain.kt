@@ -66,8 +66,6 @@ object KeuMusicAiBrain {
             addBackup(AiProvider.OPENROUTER, preferences[KeuAiOpenRouterApiKeyKey])
         }
 
-        if (candidates.isEmpty()) return@withContext offlineReply(question)
-
         val history = recentHistory.takeLast(10).joinToString("\n")
         val systemPrompt = """
             Você é KeuMusic, também chamado de Keu, o assistente virtual masculino do aplicativo KeuMusic.
@@ -88,6 +86,20 @@ object KeuMusicAiBrain {
         var lastError: Exception? = null
         try {
         withTimeout(12_000L) {
+        // Always try the KeuMusic central brain first. The Worker keeps provider
+        // credentials server-side, so users do not need to select a provider or
+        // paste API keys into the app. Configured providers remain as automatic backup.
+        try {
+            val centralAnswer = AiTextService.completeCentral(question, recentHistory).trim()
+            if (centralAnswer.isNotBlank()) return@withTimeout centralAnswer
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            failures += "KeuMusic IA central: ${error.message.orEmpty().take(100)}"
+        }
+
+        if (candidates.isEmpty()) return@withTimeout offlineReply(question)
+
         for (candidate in candidates.take(3)) {
             val cooldownKey = "until_${candidate.provider.name}"
             val cooldownUntil = context.getSharedPreferences(FailoverPrefs, Context.MODE_PRIVATE)
