@@ -191,6 +191,13 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel, navController: NavHostCo
                 startWithWelcome = showIntro,
                 voiceToggleRequest = voiceToggleRequest,
                 onVoiceListeningChanged = { voiceListening = it },
+                onNavigate = { route ->
+                    if (route == "radio_keumusic_top") {
+                        navController.navigate("radio_keumusic_top?autoplay=true") { launchSingleTop = true }
+                    } else {
+                        navController.navigate(route) { launchSingleTop = true }
+                    }
+                },
             )
         }
 
