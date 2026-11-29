@@ -142,6 +142,14 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
             if (bubbleMessage == assistantMessage) bubbleMessage = ""
         }
     }
+    LaunchedEffect(lastTranscript) {
+        val reactionTranscript = lastTranscript
+        if (reactionTranscript.isNotBlank()) {
+            delay(2_600)
+            if (lastTranscript == reactionTranscript) lastTranscript = ""
+        }
+    }
+
 
     val transition = rememberInfiniteTransition(label = "keuHologramPulse")
     val pulse by transition.animateFloat(
