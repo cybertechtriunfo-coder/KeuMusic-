@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.text.Normalizer
 import java.util.Locale
@@ -71,6 +72,7 @@ fun KeuMusicAiConversation(
     val context = LocalContext.current
     val conversationScope = rememberCoroutineScope()
     var isThinking by remember { mutableStateOf(false) }
+    var speechJob by remember { mutableStateOf<Job?>(null) }
     var input by rememberSaveable { mutableStateOf("") }
     var voiceReady by remember { mutableStateOf(false) }
     var systemTts by remember { mutableStateOf<TextToSpeech?>(null) }
@@ -241,6 +243,15 @@ fun KeuMusicAiConversation(
         onVoiceListeningChanged(handsFreeEnabled)
     }
 
+    LaunchedEffect(voiceMuted) {
+        if (voiceMuted) {
+            speechJob?.cancel()
+            cloudTtsEngine.stop()
+            voiceEngine.setOutputActive(false)
+            onSpeakingChanged(false)
+        }
+    }
+
     LaunchedEffect(voiceToggleRequest) {
         if (voiceToggleRequest > 0) {
             if (!permissionGranted) {
@@ -308,7 +319,8 @@ fun KeuMusicAiConversation(
     }
 
     fun playAnswer(answer: String) {
-        conversationScope.launch {
+        speechJob?.cancel()
+        speechJob = conversationScope.launch {
             // Every spoken response uses the exact official ElevenLabs voice.
             // The bundled Piper voice is reserved for offline accessibility tests,
             // never as an automatic substitute that changes Keu's identity.
