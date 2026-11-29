@@ -265,7 +265,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                             .offset { IntOffset(startX.roundToInt(), startY.roundToInt()) }
                             .size(avatarSize)
                             .pointerInput(maxWidth, maxHeight, avatarSize, avatarScale) {
-                                detectTransformGestures { _, pan, zoom, _ ->
+                                detectTransformGestures { centroid, pan, zoom, _ ->
                                     avatarScale = (avatarScale * zoom).coerceIn(0.65f, 2.1f)
                                     avatarX = ((if (avatarX.isNaN()) startX else avatarX) + pan.x)
                                         .coerceIn(0f, (maxWidthPx - avatarSizePx).coerceAtLeast(0f))
@@ -278,8 +278,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                                     gazeX = (center.x / size.width.coerceAtLeast(1) * 2f - 1f).coerceIn(-1f, 1f)
                                     gazeY = (center.y / size.height.coerceAtLeast(1) * 2f - 1f).coerceIn(-1f, 1f)
                                 }
-                            }
-                            ,
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         HologramFace(
