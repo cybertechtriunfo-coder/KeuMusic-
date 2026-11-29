@@ -107,7 +107,7 @@ object KeuMusicAiBrain {
         val failures = mutableListOf<String>()
         var lastError: Exception? = null
         try {
-        withTimeout(12_000L) {
+        withTimeout(50_000L) {
         // Always try the KeuMusic central brain first. The Worker keeps provider
         // credentials server-side, so users do not need to select a provider or
         // paste API keys into the app. Configured providers remain as automatic backup.
