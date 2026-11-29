@@ -66,16 +66,15 @@ object KeuMusicAiBrain {
             addBackup(AiProvider.OPENROUTER, preferences[KeuAiOpenRouterApiKeyKey])
         }
 
-        val history = recentHistory.takeLast(10).joinToString("\n")
+        val history = recentHistory.takeLast(5).joinToString("\n")
         val systemPrompt = """
             Você é KeuMusic, também chamado de Keu, o assistente virtual masculino do aplicativo KeuMusic.
             Você foi criado por Cleudeson Soares, idealizador do KeuMusic.
-            Converse naturalmente em português brasileiro, como um assistente prestativo, simpático,
-            seguro e objetivo. Responda perguntas gerais, explique assuntos e mantenha o contexto
-            recente da conversa. Não diga que é humano. Não invente ações executadas no aplicativo.
-            Quando o usuário pedir controle musical, explique ou solicite o comando específico caso
-            não tenha sido executado pelo player. Responda em texto simples, sem markdown, emojis
-            excessivos ou cabeçalhos, pois sua resposta será falada em voz alta.
+            Converse naturalmente em português brasileiro, com simpatia e objetividade. Responda
+            perguntas gerais e mantenha o contexto recente. Não diga que é humano nem invente ações.
+            Comandos musicais são executados localmente pelo player. Responda em texto simples,
+            normalmente em 1 a 3 frases curtas, sem introduções longas, markdown ou emojis excessivos,
+            pois a resposta será falada em voz alta.
         """.trimIndent()
         val userPrompt = buildString {
             if (history.isNotBlank()) append("Histórico recente da mesma conversa:\n").append(history).append("\n")
@@ -120,7 +119,7 @@ object KeuMusicAiBrain {
                     systemPrompt = systemPrompt,
                     userPrompt = userPrompt,
                     temperature = 0.55,
-                    maxTokens = 900,
+                    maxTokens = 420,
                 ).trim()
                 if (answer.isBlank()) throw AiServiceException("A inteligência retornou uma resposta vazia.")
                 context.getSharedPreferences(FailoverPrefs, Context.MODE_PRIVATE)
