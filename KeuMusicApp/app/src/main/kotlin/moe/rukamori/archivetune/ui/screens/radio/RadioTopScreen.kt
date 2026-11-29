@@ -239,7 +239,7 @@ private fun RadioKeuMusicTopMark(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun RadioTopScreen(navController: NavController) {
+fun RadioTopScreen(navController: NavController, autoPlayFirstStation: Boolean = false) {
     val playerConnection = LocalPlayerConnection.current
     val player = playerConnection?.player
     val scope = rememberCoroutineScope()
@@ -254,6 +254,7 @@ fun RadioTopScreen(navController: NavController) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedStation by remember { mutableStateOf<RadioStation?>(null) }
     var isPlaying by remember { mutableStateOf(player?.isPlaying == true) }
+    var autoPlayStarted by remember { mutableStateOf(false) }
 
     DisposableEffect(player, stations) {
         if (player == null) return@DisposableEffect onDispose { }
@@ -365,6 +366,13 @@ fun RadioTopScreen(navController: NavController) {
         playerConnection?.startRadioPlayback(queue, index)
         selectedStation = station
         isPlaying = true
+    }
+
+    LaunchedEffect(autoPlayFirstStation, loading, filtered) {
+        if (autoPlayFirstStation && !loading && !autoPlayStarted && filtered.isNotEmpty()) {
+            autoPlayStarted = true
+            playStation(filtered.first())
+        }
     }
 
         Column(
