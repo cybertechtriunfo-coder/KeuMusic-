@@ -51,7 +51,9 @@ class KeuOfflineSpeechEngine(private val context: Context) {
     fun start(status: (String) -> Unit, transcript: (String) -> Unit) {
         onStatus = status
         onTranscript = transcript
-        if (released || running) return
+        // Do not create a second AudioRecord while a previous worker is still
+        // unwinding from an interrupted native read or Whisper decode.
+        if (released || running || worker?.isAlive == true) return
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             postStatus("Permissão de microfone necessária.")
             return
@@ -66,12 +68,15 @@ class KeuOfflineSpeechEngine(private val context: Context) {
 
     fun stop() {
         running = false
-        worker?.interrupt()
+        val currentWorker = worker
+        currentWorker?.interrupt()
         // AudioRecord.read() may not react to Thread.interrupt(); explicitly stop the
         // active recorder so the foreground service can shut down without a stuck mic.
         runCatching { activeRecord?.stop() }
-        runCatching { worker?.join(1_500) }
-        worker = null
+        runCatching { currentWorker?.join(2_500) }
+        // Keep the reference if native decode is still unwinding. A new start() will
+        // wait for the worker's finally block instead of opening a second microphone.
+        if (currentWorker?.isAlive != true && worker === currentWorker) worker = null
     }
 
     fun release() {
