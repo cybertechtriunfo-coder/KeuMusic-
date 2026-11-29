@@ -183,6 +183,14 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
         drawHeadSphere(-0.18f, 1.015f, 0.035f, 0.22f, 0.115f, 0.22f, 0.025f, 0.095f, 0.15f, 1f, headTurn)
         drawHeadSphere(0.08f, 1.045f, 0.015f, 0.23f, 0.105f, 0.20f, 0.025f, 0.095f, 0.15f, 1f, headTurn)
         drawHeadSphere(0.27f, 0.98f, -0.015f, 0.17f, 0.10f, 0.19f, 0.018f, 0.065f, 0.12f, 1f, headTurn)
+        // Small sculpted curls give Keu a softer, more individual silhouette instead of a smooth helmet.
+        for (row in 0..1) {
+            for (column in 0..5) {
+                val curlX = -0.40f + column * 0.16f + if (row == 1) 0.045f else 0f
+                val curlY = 0.99f + row * 0.105f + sin(column * 1.4f) * 0.025f
+                drawHeadSphere(curlX, curlY, 0.17f, 0.095f, 0.085f, 0.105f, 0.012f, 0.045f, 0.085f, 1f, headTurn)
+            }
+        }
 
         // Brow, eyes, nose and mouth remain attached to the rotating head.
         val browY = if (touchReaction == 1) 0.59f else 0.55f
