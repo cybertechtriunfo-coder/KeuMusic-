@@ -184,45 +184,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(avatarX, avatarY, avatarScale, expanded, controlsVisible) {
-                        var fingerWasDown = false
-                        awaitPointerEventScope {
-                            while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                val finger = event.changes.firstOrNull { it.pressed }
-                                if (finger == null) {
-                                    fingerWasDown = false
-                                } else {
-                                    val point = finger.position
-                                    val surfaceWidth = size.width.toFloat()
-                                    val surfaceHeight = size.height.toFloat()
-                                    val sizePx = 96f * avatarScale * density
-                                    val left = if (avatarX.isNaN()) (surfaceWidth - sizePx - 14f * density).coerceAtLeast(0f) else avatarX
-                                    val top = if (avatarY.isNaN()) (surfaceHeight - sizePx - 14f * density).coerceAtLeast(0f) else avatarY
-                                    val insideAvatar = point.x in left..(left + sizePx) && point.y in top..(top + sizePx)
-                                    val controlsLeft = (left - 116f * density).coerceAtLeast(4f * density)
-                                    val controlsTop = top + sizePx * 0.22f
-                                    val insideAvatarControls = controlsVisible &&
-                                        point.x in controlsLeft..(controlsLeft + 78f * density) &&
-                                        point.y in controlsTop..(controlsTop + 40f * density)
-                                    val panelLeft = left.coerceIn(0f, (surfaceWidth - 260f * density).coerceAtLeast(0f))
-                                    val panelTop = (top - 310f * density).coerceAtLeast(8f * density)
-                                    val insideExpandedPanel = expanded &&
-                                        point.x in panelLeft..(panelLeft + 260f * density) &&
-                                        point.y in panelTop..(panelTop + 360f * density)
-                                    if (!insideAvatar && !insideAvatarControls && !insideExpandedPanel) {
-                                        gazeX = ((point.x - (left + sizePx / 2f)) / (surfaceWidth * 0.52f).coerceAtLeast(1f)).coerceIn(-1f, 1f)
-                                        gazeY = ((point.y - (top + sizePx / 2f)) / (surfaceHeight * 0.52f).coerceAtLeast(1f)).coerceIn(-1f, 1f)
-                                        if (!fingerWasDown) {
-                                            touchReaction = 4
-                                            touchSequence++
-                                        }
-                                    }
-                                    fingerWasDown = true
-                                }
-                            }
-                        }
-                    },
+
             ) {
                 val avatarSize = (96f * avatarScale).dp
                 val density = androidx.compose.ui.platform.LocalDensity.current
