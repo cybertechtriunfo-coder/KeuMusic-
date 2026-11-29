@@ -30,8 +30,8 @@ import java.util.ArrayDeque
 import kotlin.math.sqrt
 
 /**
- * Keeps capture and transcription inside the app. Whisper Tiny multilingual is downloaded once
- * into app-private storage (roughly 100 MB of selected int8 model files).
+ * Keeps capture and transcription inside the app. Whisper Tiny multilingual is bundled in the APK
+ * and copied into app-private storage on first launch; no runtime model download is needed.
  */
 class KeuOfflineSpeechEngine(private val context: Context) {
     companion object {
@@ -41,6 +41,7 @@ class KeuOfflineSpeechEngine(private val context: Context) {
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.tar.bz2"
         private const val MODEL_DIR = "keumusic-voice/whisper-tiny"
         private const val MIN_MODEL_BYTES = 1_000_000L
+        private val modelPreparationLock = Any()
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -96,103 +97,68 @@ class KeuOfflineSpeechEngine(private val context: Context) {
         )
     }
 
-    private fun ensureModel(): Boolean {
+    /**
+     * Copies the pre-bundled Whisper model from APK assets into app-private storage.
+     * No network access or first-use model download is performed on the device.
+     */
+    fun prepareModel(): Boolean = synchronized(modelPreparationLock) {
+        ensureModelLocked()
+    }
+
+    private fun ensureModel(): Boolean = synchronized(modelPreparationLock) {
+        ensureModelLocked()
+    }
+
+    private fun ensureModelLocked(): Boolean {
         val (encoder, decoder, tokens) = modelFiles()
         if (encoder.isFile && decoder.isFile && tokens.isFile &&
             encoder.length() > 10_000_000L && decoder.length() > 80_000_000L &&
             tokens.length() > 700_000L
         ) return true
 
-        postStatus("Preparando a voz offline do Keu • baixando modelo uma única vez...")
+        postStatus("Preparando o reconhecimento offline em português a partir do APK...")
         val root = File(context.filesDir, "keumusic-voice").apply { mkdirs() }
-        val archive = File(root, "whisper-tiny.tar.bz2.part")
-        val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 20_000
-            readTimeout = 60_000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "KeuMusic-Android")
-        }
-        try {
-            connection.connect()
-            if (connection.responseCode !in 200..299) error("Download do modelo falhou: HTTP ${connection.responseCode}")
-            val totalBytes = connection.contentLengthLong
-            var downloadedBytes = 0L
-            var nextReportAt = 4L * 1024L * 1024L
-            connection.inputStream.use { input ->
-                FileOutputStream(archive).use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                        downloadedBytes += read
-                        if (downloadedBytes >= nextReportAt) {
-                            val totalLabel = if (totalBytes > 0L) " de ${totalBytes / (1024 * 1024)} MB" else ""
-                            postStatus("Baixando reconhecimento em português: ${downloadedBytes / (1024 * 1024)} MB$totalLabel")
-                            nextReportAt = downloadedBytes + 4L * 1024L * 1024L
-                        }
-                    }
-                }
-            }
-            val totalLabel = if (totalBytes > 0L) " de ${totalBytes / (1024 * 1024)} MB" else ""
-            postStatus("Download do reconhecimento concluído: ${downloadedBytes / (1024 * 1024)} MB$totalLabel")
-        } finally {
-            connection.disconnect()
-        }
-
-        postStatus("Instalando o modelo de reconhecimento local...")
         val staging = File(root, "whisper-tiny-staging").apply {
             deleteRecursively()
             mkdirs()
         }
-        var extractedBytes = 0L
-        var nextProgressAt = 8L * 1024L * 1024L
-        TarArchiveInputStream(BufferedInputStream(BZip2CompressorInputStream(archive.inputStream()))).use { tar ->
-            while (true) {
-                val entry = tar.nextTarEntry ?: break
-                if (!entry.isFile) continue
-                val name = entry.name.substringAfterLast('/')
-                val targetName = when {
-                    name == "tiny-encoder.int8.onnx" -> "tiny-encoder.int8.onnx"
-                    name == "tiny-decoder.int8.onnx" -> "tiny-decoder.int8.onnx"
-                    name == "tiny-tokens.txt" -> "tiny-tokens.txt"
-                    else -> null
-                } ?: continue
-                val target = File(staging, targetName)
-                FileOutputStream(target).use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        val read = tar.read(buffer)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                        extractedBytes += read
-                        if (extractedBytes >= nextProgressAt) {
-                            postStatus("Instalando o reconhecimento de voz • ${(extractedBytes / (1024L * 1024L))} MB extraídos. Não feche o KeuMusic.")
-                            nextProgressAt += 8L * 1024L * 1024L
-                        }
+        val bundledFiles = listOf(
+            "tiny-encoder.int8.onnx",
+            "tiny-decoder.int8.onnx",
+            "tiny-tokens.txt",
+        )
+        try {
+            bundledFiles.forEach { name ->
+                context.assets.open("$MODEL_DIR/$name").use { input ->
+                    FileOutputStream(File(staging, name)).use { output ->
+                        input.copyTo(output)
                     }
                 }
-                postStatus("Arquivo preparado: $targetName")
             }
-        }
-        archive.delete()
-        val staged = listOf(
-            File(staging, "tiny-encoder.int8.onnx"),
-            File(staging, "tiny-decoder.int8.onnx"),
-            File(staging, "tiny-tokens.txt"),
-        )
-        if (staged.any { !it.isFile || it.length() < MIN_MODEL_BYTES }) {
+            val stagedEncoder = File(staging, "tiny-encoder.int8.onnx")
+            val stagedDecoder = File(staging, "tiny-decoder.int8.onnx")
+            val stagedTokens = File(staging, "tiny-tokens.txt")
+            if (stagedEncoder.length() <= 10_000_000L ||
+                stagedDecoder.length() <= 80_000_000L ||
+                stagedTokens.length() <= 700_000L
+            ) {
+                error("Os arquivos de reconhecimento incluídos no APK estão incompletos.")
+            }
+            val finalDir = encoder.parentFile!!
+            finalDir.deleteRecursively()
+            if (!staging.renameTo(finalDir)) {
+                staging.copyRecursively(finalDir, overwrite = true)
+                staging.deleteRecursively()
+            }
+            postStatus("Reconhecimento offline em português pronto • Keu está escutando.")
+            return true
+        } catch (error: Exception) {
             staging.deleteRecursively()
-            error("O pacote de voz está incompleto. Tente novamente com uma conexão estável.")
+            throw IllegalStateException(
+                "Não encontrei o modelo offline dentro deste APK. Reinstale a versão completa do KeuMusic.",
+                error,
+            )
         }
-        val finalDir = File(root, "whisper-tiny")
-        finalDir.deleteRecursively()
-        if (!staging.renameTo(finalDir)) {
-            finalDir.mkdirs()
-            staged.forEach { it.copyTo(File(finalDir, it.name), overwrite = true) }
-            staging.deleteRecursively()
-        }
-        return true
     }
 
     private fun createRecognizer(): OfflineRecognizer {
