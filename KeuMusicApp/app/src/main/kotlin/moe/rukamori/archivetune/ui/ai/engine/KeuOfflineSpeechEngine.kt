@@ -263,11 +263,13 @@ class KeuOfflineSpeechEngine(private val context: Context) {
                     continue
                 }
                 val samples = FloatArray(count) { frame[it] / 32768.0f }
-                // Jarvis-style adaptive gain makes quiet speech easier to detect while limiting
-                // amplification of room noise. Keep the raw RMS for voice activity detection.
-                val rawRms = micGain.process(samples)
+                // Classify the unamplified frame first. Only non-speech frames may
+                // update the adaptive noise floor; otherwise continuous speech gradually
+                // raises the VAD threshold until normal commands are ignored.
+                val rawRms = MicGain.rms(samples)
                 val voiceThreshold = maxOf(0.0015f, micGain.noiseFloor * 3.2f)
                 val voiced = rawRms > voiceThreshold
+                micGain.process(samples, learn = !voiced)
                 if (!speaking) {
                     preRoll.addLast(samples)
                     while (preRoll.size > 5) preRoll.removeFirst()
