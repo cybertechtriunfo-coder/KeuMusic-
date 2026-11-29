@@ -42,10 +42,10 @@ object AiTextService {
         HttpClient(OkHttp) {
             engine {
                 config {
-                    connectTimeout(20, TimeUnit.SECONDS)
-                    readTimeout(60, TimeUnit.SECONDS)
-                    writeTimeout(60, TimeUnit.SECONDS)
-                    retryOnConnectionFailure(true)
+                    connectTimeout(5, TimeUnit.SECONDS)
+                    readTimeout(10, TimeUnit.SECONDS)
+                    writeTimeout(10, TimeUnit.SECONDS)
+                    retryOnConnectionFailure(false)
                 }
             }
         }
