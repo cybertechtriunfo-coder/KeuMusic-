@@ -9,8 +9,6 @@ package moe.rukamori.archivetune
 import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.os.Build
 import androidx.datastore.preferences.core.edit
 import coil3.ImageLoader
@@ -42,6 +40,7 @@ import moe.rukamori.archivetune.spotify.Spotify
 import moe.rukamori.archivetune.spotify.SpotifyGraphqlClient
 import moe.rukamori.archivetune.spotify.SpotifyHashDiscovery
 import moe.rukamori.archivetune.spotify.SpotifyHashRefresher
+import moe.rukamori.archivetune.ui.ai.engine.KeuOfflineSpeechEngine
 import moe.rukamori.archivetune.ui.ai.engine.KeuOfflineTtsEngine
 import moe.rukamori.archivetune.ui.player.CanvasArtworkPlaybackCache
 import moe.rukamori.archivetune.ui.screens.settings.graphics.DeviceGraphicsClassifier
@@ -68,6 +67,7 @@ class App :
 
     @Volatile internal var isInitialized = false
     internal val didRunImageCacheTrim = AtomicBoolean(false)
+    private val voiceAssetsPreparationStarted = AtomicBoolean(false)
 
     private fun currentProcessName(): String? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -107,30 +107,38 @@ class App :
 
         initializeCriticalSync()
         initializeDeferredAsync()
-        prepareKeuMusicVoiceOnWifi()
+        prepareKeuMusicVoiceAssets()
     }
 
     /**
-     * Prepare the dedicated pt-BR male voice before the user opens KeuMusic IA.
-     * This is Wi-Fi-only and skips devices without enough free storage; the regular
-     * AI screen still retains its normal recovery/download path.
+     * Prepare the bundled Portuguese speech recognizer and male voice locally.
+     * This performs only APK-asset copies: no Wi-Fi check and no model download.
      */
-    private fun prepareKeuMusicVoiceOnWifi() {
-        val connectivity = getSystemService(ConnectivityManager::class.java) ?: return
-        val network = connectivity.activeNetwork ?: return
-        val capabilities = connectivity.getNetworkCapabilities(network) ?: return
-        if (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return
-        if (filesDir.usableSpace < 350L * 1024L * 1024L) return
-
+    private fun prepareKeuMusicVoiceAssets() {
+        if (!voiceAssetsPreparationStarted.compareAndSet(false, true)) return
+        if (filesDir.usableSpace < 400L * 1024L * 1024L) {
+            Timber.tag("KeuMusicAI").w("Voice assets will be copied when KeuMusic IA is activated: insufficient free storage.")
+            return
+        }
         applicationScope.launch(Dispatchers.IO) {
+            val speechEngine = KeuOfflineSpeechEngine(applicationContext)
+            try {
+                speechEngine.prepareModel()
+                Timber.tag("KeuMusicAI").i("Bundled offline Portuguese speech recognition is ready.")
+            } catch (error: Exception) {
+                Timber.tag("KeuMusicAI").e(error, "Could not install the bundled offline speech model.")
+            } finally {
+                speechEngine.release()
+            }
+
             val voiceEngine = KeuOfflineTtsEngine(applicationContext)
             try {
                 voiceEngine.prepareAssets { message ->
-                    Timber.tag("KeuMusicAI").d("Voice preload: $message")
+                    Timber.tag("KeuMusicAI").d("Bundled voice preparation: $message")
                 }
-                Timber.tag("KeuMusicAI").i("Brazilian Portuguese male voice assets are ready.")
+                Timber.tag("KeuMusicAI").i("Bundled male Brazilian Portuguese voice is ready.")
             } catch (error: Exception) {
-                Timber.tag("KeuMusicAI").w(error, "Could not preload the male voice; it can retry when KeuMusic IA opens.")
+                Timber.tag("KeuMusicAI").e(error, "Could not install the bundled male voice.")
             } finally {
                 voiceEngine.release()
             }
