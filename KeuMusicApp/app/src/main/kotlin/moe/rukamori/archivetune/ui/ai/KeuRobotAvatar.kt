@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -63,15 +64,55 @@ internal fun KeuRobotAvatar(size: Dp, speaking: Boolean, listening: Boolean, emo
                 // Dim the orange beacon while idle; it lights up only while listening.
                 drawCircle(Color(0xFF281A10).copy(alpha = 0.72f), radius = w * 0.075f, center = beaconCenter)
             }
+            // Cover the static smile in the supplied artwork with a programmable LED mouth.
+            // Each mood has a distinct mouth shape; speech uses a lively equalizer animation.
+            val mouthWidth = w * 0.31f
+            val mouthHeight = h * if (speaking) (0.078f + 0.045f * mouth) else 0.075f
+            val center = Offset(w * 0.5f, h * 0.724f)
+            drawRoundRect(
+                Color(0xFF06121A).copy(alpha = 0.96f),
+                Offset(center.x - mouthWidth / 2f, center.y - mouthHeight / 2f),
+                Size(mouthWidth, mouthHeight),
+                androidx.compose.ui.geometry.CornerRadius(mouthHeight / 2f),
+            )
+            val mouthColor = when (emotion) {
+                5 -> Color(0xFF74BFFF)
+                6 -> Color(0xFFFF765F)
+                1 -> Color(0xFF53FFD4)
+                else -> Color(0xFF00D9FF)
+            }
             if (speaking) {
-                val mouthWidth = w * 0.30f
-                val mouthHeight = h * (0.065f + 0.045f * mouth)
-                val center = Offset(w * 0.5f, h * 0.724f)
-                drawRoundRect(Color(0xFF06121A), Offset(center.x - mouthWidth / 2f, center.y - mouthHeight / 2f), Size(mouthWidth, mouthHeight), androidx.compose.ui.geometry.CornerRadius(mouthHeight / 2f))
                 for (i in 0..6) {
                     val barHeight = mouthHeight * (0.22f + 0.65f * abs(sin((i + 1) * 1.2f + mouth * 5f)))
                     val x = center.x - mouthWidth * 0.38f + i * mouthWidth * 0.126f
-                    drawRoundRect(Color(0xFF00D9FF).copy(alpha = 0.85f + 0.15f * pulse), Offset(x, center.y - barHeight / 2f), Size(w * 0.018f, barHeight), androidx.compose.ui.geometry.CornerRadius(w * 0.009f))
+                    drawRoundRect(mouthColor.copy(alpha = 0.85f + 0.15f * pulse), Offset(x, center.y - barHeight / 2f), Size(w * 0.018f, barHeight), androidx.compose.ui.geometry.CornerRadius(w * 0.009f))
+                }
+            } else {
+                val expression = Path().apply {
+                    when (emotion) {
+                        1 -> { moveTo(center.x - mouthWidth * 0.34f, center.y); quadraticTo(center.x, center.y + mouthHeight * 0.38f, center.x + mouthWidth * 0.34f, center.y) }
+                        5 -> { moveTo(center.x - mouthWidth * 0.34f, center.y + mouthHeight * 0.16f); quadraticTo(center.x, center.y - mouthHeight * 0.34f, center.x + mouthWidth * 0.34f, center.y + mouthHeight * 0.16f) }
+                        6 -> { moveTo(center.x - mouthWidth * 0.34f, center.y + mouthHeight * 0.05f); lineTo(center.x + mouthWidth * 0.34f, center.y + mouthHeight * 0.05f) }
+                        2 -> { moveTo(center.x - mouthWidth * 0.30f, center.y + mouthHeight * 0.02f); lineTo(center.x + mouthWidth * 0.30f, center.y - mouthHeight * 0.08f) }
+                        3 -> { moveTo(center.x, center.y - mouthHeight * 0.25f); quadraticTo(center.x + mouthWidth * 0.28f, center.y, center.x, center.y + mouthHeight * 0.25f); quadraticTo(center.x - mouthWidth * 0.28f, center.y, center.x, center.y - mouthHeight * 0.25f) }
+                        else -> { moveTo(center.x - mouthWidth * 0.30f, center.y); lineTo(center.x + mouthWidth * 0.30f, center.y) }
+                    }
+                }
+                drawPath(expression, mouthColor, style = Stroke(width = w * 0.018f))
+            }
+            if (emotion == 6 || emotion == 5) {
+                val browColor = if (emotion == 6) Color(0xFFFF765F) else Color(0xFF74BFFF)
+                for (side in 0..1) {
+                    val eyeCenterX = if (side == 0) w * 0.34f else w * 0.66f
+                    val brow = Path().apply {
+                        if (emotion == 6) {
+                            if (side == 0) { moveTo(eyeCenterX - w * 0.105f, h * 0.405f); lineTo(eyeCenterX + w * 0.085f, h * 0.435f) }
+                            else { moveTo(eyeCenterX - w * 0.085f, h * 0.435f); lineTo(eyeCenterX + w * 0.105f, h * 0.405f) }
+                        } else {
+                            moveTo(eyeCenterX - w * 0.09f, h * 0.405f); quadraticTo(eyeCenterX, h * 0.375f, eyeCenterX + w * 0.09f, h * 0.405f)
+                        }
+                    }
+                    drawPath(brow, browColor, style = Stroke(width = w * 0.018f))
                 }
             }
             // Brief eyelid sweep creates a natural blink without replacing the supplied artwork.
@@ -88,6 +129,8 @@ internal fun KeuRobotAvatar(size: Dp, speaking: Boolean, listening: Boolean, emo
                 1 -> Color(0xFF53FFD4)
                 2 -> Color(0xFFB58BFF)
                 3 -> Color(0xFFFFC15C)
+                5 -> Color(0xFF74BFFF)
+                6 -> Color(0xFFFF765F)
                 else -> Color(0xFF00D9FF)
             }
             drawCircle(eyeTint.copy(alpha = 0.16f * pulse), w * 0.10f, Offset(w * 0.34f, h * 0.50f))
