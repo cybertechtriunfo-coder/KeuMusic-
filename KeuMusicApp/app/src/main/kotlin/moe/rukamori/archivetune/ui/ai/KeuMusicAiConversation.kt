@@ -804,7 +804,19 @@ fun KeuMusicAiConversation(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Button(
-                onClick = { memoryEnabled = !memoryEnabled },
+                onClick = {
+                    val nextEnabled = !memoryEnabled
+                    context.getSharedPreferences("keumusic_ai_private_memory", android.content.Context.MODE_PRIVATE)
+                        .edit()
+                        .putBoolean("memory_enabled", nextEnabled)
+                        .apply()
+                    memoryEnabled = nextEnabled
+                    voiceStatus = if (nextEnabled) {
+                        "Memória local ativada. Só vou guardar informações quando você pedir."
+                    } else {
+                        "Memória local desativada. Não vou guardar novas informações."
+                    }
+                },
                 modifier = Modifier.weight(1f),
             ) {
                 Text(if (memoryEnabled) "Memória: ligada" else "Memória: desligada")
