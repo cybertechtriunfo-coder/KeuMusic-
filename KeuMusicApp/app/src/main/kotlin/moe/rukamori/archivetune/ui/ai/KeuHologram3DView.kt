@@ -113,7 +113,7 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
         val seconds = android.os.SystemClock.uptimeMillis() / 1000f
         val gazeX = targetGazeX
         val gazeY = targetGazeY
-        val acknowledgementNod = if (touchReaction == 4) sin(seconds * 11f) * 2.2f else 0f
+        val acknowledgementNod = if (touchReaction == 4) sin(seconds * 11f).toFloat() * 2.2f else 0f
         val headTurn = sin(seconds * 0.72f) * 3.5f + gazeX * 10f + acknowledgementNod
         val breathing = sin(seconds * 1.65f) * 0.018f
         val blinkPhase = seconds % 4.1f
