@@ -77,15 +77,23 @@ fun NavGraphBuilder.navigationBuilder(
         )
     }
     composable(
-        route = "radio_keumusic_top?autoplay={autoplay}",
-        arguments = listOf(navArgument("autoplay") {
-            type = NavType.BoolType
-            defaultValue = false
-        }),
+        route = "radio_keumusic_top?autoplay={autoplay}&query={query}",
+        arguments = listOf(
+            navArgument("autoplay") {
+                type = NavType.BoolType
+                defaultValue = false
+            },
+            navArgument("query") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            },
+        ),
     ) { entry ->
         RadioTopScreen(
             navController = navController,
             autoPlayFirstStation = entry.arguments?.getBoolean("autoplay") == true,
+            autoPlayQuery = entry.arguments?.getString("query"),
         )
     }
     composable("keutub") {
