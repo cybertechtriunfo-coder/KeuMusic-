@@ -114,21 +114,6 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
         val gazeX = targetGazeX
         val gazeY = targetGazeY
         val acknowledgementNod = if (touchReaction == 4) sin(seconds * 11f).toFloat() * 2.2f else 0f
-        val headTurn = sin(seconds * 0.72f) * 3.5f + gazeX * 13f + acknowledgementNod
-        val breathing = sin(seconds * 1.65f) * 0.018f
-        val blinkPhase = seconds % 4.1f
-        val blinking = blinkPhase in 3.82f..3.94f
-        val eyeHeight = if (blinking) 0.008f else 0.042f
-        // Speech-shaped movement: a slower, irregular syllabic envelope rather than a constant buzz.
-        // The envelope is enabled only by the real TTS speaking callbacks.
-        val syllableWave = (0.52f + 0.30f * sin(seconds * 6.4f) + 0.18f * sin(seconds * 10.1f + 0.7f)).coerceIn(0f, 1f)
-        val mouthOpen = when {
-            speaking -> 0.018f + 0.082f * syllableWave
-            touchReaction == 3 -> 0.052f
-            touchReaction == 2 -> 0.018f
-            else -> 0.012f
-        }
-
         // Keu is an elegant light-form holographic companion, not a metal robot.
         // Layered translucent cyan, blue, violet and magenta volumes create a soft
         // futuristic silhouette with a calm, expressive human-like face.
