@@ -409,6 +409,7 @@ fun KeuMusicAiConversation(
         }
     }
 
+    // Music playback requests are handled locally before any online AI fallback.
     fun processCommand(rawCommand: String) {
         val command = normalized(rawCommand)
         waitingForCommand = false
