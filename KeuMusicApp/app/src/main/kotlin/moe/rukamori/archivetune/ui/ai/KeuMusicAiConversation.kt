@@ -69,6 +69,7 @@ fun KeuMusicAiConversation(
     startWithWelcome: Boolean = false,
     voiceToggleRequest: Int = 0,
     onVoiceListeningChanged: (Boolean) -> Unit = {},
+    onNavigate: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val conversationScope = rememberCoroutineScope()
@@ -454,6 +455,39 @@ fun KeuMusicAiConversation(
             command.contains("apague minhas memorias") || command.contains("limpe minhas memorias") -> {
                 KeuLongTermMemory.clear(context)
                 speak("Pronto! Apaguei as lembranças de longo prazo que estavam salvas neste aparelho.")
+            }
+            command.contains("o que posso fazer") || command.contains("o que voce faz") ||
+                command.contains("o que tem no aplicativo") || command.contains("quais recursos") ||
+                command == "ajuda" || command.contains("me ajuda") -> {
+                speak("Conheço as principais áreas do KeuMusic: Início e Explorar, busca, biblioteca, músicas locais, playlists, álbuns, rádio KeuMusic Top, Keu Tube, Keu TV 90, gêneros e humores, lançamentos, charts, notícias, histórico, estatísticas, conta e configurações. Também posso controlar a reprodução. Diga, por exemplo, abrir biblioteca ou tocar uma música.")
+            }
+            command.contains("abrir") || command.startsWith("ir para ") ||
+                command.startsWith("ir pra ") || command.startsWith("entrar em ") ||
+                command.startsWith("mostrar ") || command.startsWith("acessar ") -> {
+                val destination = when {
+                    command.contains("keu tube") || command.contains("keutub") || command.contains("videos") || command.contains("vídeos") -> "keutub" to "Keu Tube"
+                    command.contains("keu tv") || command.contains("keutv") || command.contains("tv 90") || command.contains("televisao") || command.contains("televisão") -> "keutv90" to "Keu TV 90"
+                    command.contains("radio") || command.contains("emissora") -> "radio_keumusic_top" to "Rádio KeuMusic Top"
+                    command.contains("biblioteca") || command.contains("playlist") || command.contains("album") || command.contains("álbum") || command.contains("colecao") || command.contains("coleção") -> "library" to "Biblioteca"
+                    command.contains("musicas locais") || command.contains("músicas locais") || command.contains("arquivos locais") -> "local_songs" to "Músicas locais"
+                    command.contains("historico") || command.contains("histórico") -> "history" to "Histórico"
+                    command.contains("estatistica") || command.contains("estatísticas") || command.contains("stats") -> "stats" to "Estatísticas"
+                    command.contains("noticias") || command.contains("notícias") -> "news" to "Notícias"
+                    command.contains("lancamentos") || command.contains("lançamentos") || command.contains("novidades") -> "new_release" to "Lançamentos"
+                    command.contains("charts") || command.contains("paradas") -> "charts_screen" to "Charts"
+                    command.contains("generos") || command.contains("gêneros") || command.contains("humores") || command.contains("estilos") -> "mood_and_genres" to "Gêneros e humores"
+                    command.contains("conta") || command.contains("perfil") -> "account" to "Conta"
+                    command.contains("configuracoes") || command.contains("configurações") || command.contains("ajustes") -> "settings" to "Configurações"
+                    command.contains("buscar") || command.contains("pesquisa") || command.contains("pesquisar") -> "search" to "Busca"
+                    command.contains("explorar") || command.contains("inicio") || command.contains("início") || command.contains("home") -> "home" to "Início e Explorar"
+                    else -> null
+                }
+                if (destination == null) {
+                    speak("Ainda não identifiquei essa área. Posso abrir Início, Busca, Biblioteca, Rádio, Keu Tube, Keu TV 90, Histórico, Notícias ou Configurações.")
+                } else {
+                    onNavigate(destination.first)
+                    showMusicAction("Abrindo ${destination.second}.")
+                }
             }
             (command.contains("radio") || command.contains("emissora")) -> {
                 val stationQuery = if (command.contains("interativa")) "Interativa" else null
