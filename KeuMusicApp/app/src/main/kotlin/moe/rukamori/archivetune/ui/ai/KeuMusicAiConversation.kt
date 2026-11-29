@@ -509,17 +509,26 @@ fun KeuMusicAiConversation(
         }
         addConversationLine("Você", transcript)
         if (onboardingNamePending) {
-            val spokenName = transcript.trim()
+            val candidate = transcript.trim()
                 .replace(Regex("(?i)^(meu nome é|me chamo|pode me chamar de|sou o|sou a)\\s+"), "")
-                .trim().take(60)
-            if (spokenName.isNotBlank()) {
+                .trim()
+            val normalizedCandidate = normalized(candidate)
+            val looksLikeName = candidate.isNotBlank() &&
+                candidate.split(Regex("\\s+")).size <= 3 &&
+                !normalizedCandidate.contains("?") &&
+                !listOf("como", "porque", "por que", "qual", "quanto", "onde", "quando", "quem", "o que", "me ajuda", "toca", "pausa").any {
+                    normalizedCandidate.startsWith(it)
+                }
+            onboardingNamePending = false
+            waitingForCommand = false
+            if (looksLikeName) {
+                val spokenName = candidate.take(60)
                 KeuUserProfileMemory.saveName(context, spokenName)
                 profileName = spokenName
-                onboardingNamePending = false
-                waitingForCommand = false
                 speak("Prazer em conhecer você, $spokenName! Agora estou pronto. Pode falar comigo naturalmente.")
             } else {
-                speak("Não consegui identificar seu nome. Pode dizer novamente?")
+                // Never swallow the user's first real question as their profile name.
+                processCommand(transcript)
             }
             return
         }
