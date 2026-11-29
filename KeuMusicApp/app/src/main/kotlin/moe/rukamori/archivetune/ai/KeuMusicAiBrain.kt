@@ -113,12 +113,14 @@ object KeuMusicAiBrain {
         val failures = mutableListOf<String>()
         var lastError: Exception? = null
         try {
-        withTimeout(50_000L) {
+        withTimeout(18_000L) {
         // Always try the KeuMusic central brain first. The Worker keeps provider
         // credentials server-side, so users do not need to select a provider or
         // paste API keys into the app. Configured providers remain as automatic backup.
         try {
-            val centralAnswer = AiTextService.completeCentral(contextualQuestion, recentHistory).trim()
+            val centralAnswer = withTimeout(8_000L) {
+                AiTextService.completeCentral(contextualQuestion, recentHistory).trim()
+            }
             if (centralAnswer.isNotBlank()) {
                 KeuAiTraceStore.record(context, KeuAiRoute.CENTRAL_BRAIN, System.currentTimeMillis() - requestStartedAt, true)
                 return@withTimeout centralAnswer
@@ -136,7 +138,7 @@ object KeuMusicAiBrain {
             return@withTimeout answer
         }
 
-        for (candidate in candidates.take(3)) {
+        for (candidate in candidates.take(1)) {
             val cooldownKey = "until_${candidate.provider.name}"
             val cooldownUntil = context.getSharedPreferences(FailoverPrefs, Context.MODE_PRIVATE)
                 .getLong(cooldownKey, 0L)
@@ -146,7 +148,8 @@ object KeuMusicAiBrain {
             }
 
             try {
-                val answer = AiTextService.complete(
+                val answer = withTimeout(8_000L) {
+                    AiTextService.complete(
                     config = AiServiceConfig(
                         provider = candidate.provider,
                         apiKey = candidate.apiKey,
@@ -158,6 +161,7 @@ object KeuMusicAiBrain {
                     temperature = 0.55,
                     maxTokens = 420,
                 ).trim()
+                }
                 if (answer.isBlank()) throw AiServiceException("A inteligência retornou uma resposta vazia.")
                 context.getSharedPreferences(FailoverPrefs, Context.MODE_PRIVATE)
                     .edit().remove(cooldownKey).apply()
@@ -181,14 +185,13 @@ object KeuMusicAiBrain {
         }
 
         val summary = failures.take(3).joinToString("; ")
-        throw AiServiceException(
-            "Não consegui acessar os provedores configurados. O Keu preservou a conversa; confira as chaves e os limites de API. $summary",
-            lastError,
-        )
+        KeuAiTraceStore.record(context, KeuAiRoute.LOCAL_OFFLINE_FALLBACK, System.currentTimeMillis() - requestStartedAt, true)
+        return@withTimeout offlineReply(question)
         }
         } catch (timeout: TimeoutCancellationException) {
             KeuAiTraceStore.record(context, KeuAiRoute.CENTRAL_BRAIN, System.currentTimeMillis() - requestStartedAt, false)
-            return@withContext "A conexão inteligente está indisponível para perguntas gerais. Os comandos de música continuam locais: diga tocar uma música, próxima, anterior, pausar ou continuar."
+            KeuAiTraceStore.record(context, KeuAiRoute.LOCAL_OFFLINE_FALLBACK, System.currentTimeMillis() - requestStartedAt, true)
+            return@withContext offlineReply(question)
         }
     }
 
