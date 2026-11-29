@@ -472,6 +472,8 @@ fun KeuMusicAiConversation(
                     speak("Qual música ou artista você quer ouvir?")
                 }
             }
+            listOf("esta me ouvindo", "voce me ouve", "consegue me ouvir", "esta escutando", "voce esta ouvindo").any(command::contains) ->
+                speak("Sim, senhor. Estou ouvindo você pelo microfone e pronto para responder.")
             command.contains("quem criou") || command.contains("seu criador") ->
                 speak("Fui criado por Cleudeson Soares, idealizador do KeuMusic e criador do KeuMusic AI.")
             listOf("embaralha", "embaralhar", "modo aleatorio", "musica aleatoria", "mistura as musicas", "ativar aleatorio").any(command::contains) -> {
@@ -515,8 +517,9 @@ fun KeuMusicAiConversation(
             val normalizedCandidate = normalized(candidate)
             val looksLikeName = candidate.isNotBlank() &&
                 candidate.split(Regex("\\s+")).size <= 3 &&
-                !normalizedCandidate.contains("?") &&
-                !listOf("como", "porque", "por que", "qual", "quanto", "onde", "quando", "quem", "o que", "me ajuda", "toca", "pausa").any {
+                !candidate.endsWith("?") &&
+                normalizedCandidate !in listOf("oi", "ola", "e ai", "bom dia", "boa tarde", "boa noite") &&
+                !listOf("como", "porque", "por que", "qual", "quanto", "onde", "quando", "quem", "o que", "voce", "esta", "sabe", "pode", "me ajuda", "me fala", "me diz", "quero", "preciso", "toca", "pausa").any {
                     normalizedCandidate.startsWith(it)
                 }
             onboardingNamePending = false
