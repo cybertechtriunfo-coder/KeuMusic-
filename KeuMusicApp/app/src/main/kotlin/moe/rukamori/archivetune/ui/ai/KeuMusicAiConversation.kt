@@ -60,6 +60,8 @@ fun KeuMusicAiConversation(
     onPausePlayback: () -> Unit,
     onResumePlayback: () -> Unit,
     onVoiceSearch: (String) -> Unit,
+    onOpenRadio: (String?) -> Unit,
+    voiceMuted: Boolean = false,
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
     startWithWelcome: Boolean = false,
@@ -259,7 +261,7 @@ fun KeuMusicAiConversation(
     // The official ElevenLabs voice remains the preferred voice for longer answers.
     LaunchedEffect(cloudTtsEngine) {
         voiceReady = true
-        voiceStatus = "Voz oficial KeuMusic pronta • conexão neural"
+        voiceStatus = "Voz oficial KeuMusic configurada • aguardando a primeira reprodução."
     }
 
     fun normalized(value: String): String =
@@ -331,16 +333,20 @@ fun KeuMusicAiConversation(
                         voiceStatus = "Keu falou • voz oficial ElevenLabs"
                     },
                 )
-            } catch (_: Exception) {
+            } catch (error: Exception) {
                 onDone()
-                voiceStatus = "A voz oficial KeuMusic está temporariamente indisponível. A resposta continua no histórico da conversa."
+                val detail = error.message.orEmpty().take(110)
+                voiceStatus = "Falha na voz oficial: ${detail.ifBlank { "serviço indisponível" }}"
+                onAssistantMessageChanged("Não consegui reproduzir minha voz agora. A resposta ficou registrada na conversa.")
             }
         }
     }
     fun speak(answer: String) {
         onAssistantMessageChanged(answer)
         addConversationLine("KeuMusic", answer)
-        if (voiceReady || systemTtsReady) {
+        if (voiceMuted) {
+            voiceStatus = "Voz silenciada no holograma. Toque duas vezes no rosto para reativar."
+        } else if (voiceReady || systemTtsReady) {
             playAnswer(answer)
         } else {
             pendingSpeech = answer
@@ -433,6 +439,14 @@ fun KeuMusicAiConversation(
                 KeuLongTermMemory.clear(context)
                 speak("Pronto! Apaguei as lembranças de longo prazo que estavam salvas neste aparelho.")
             }
+            (command.contains("radio") || command.contains("emissora")) -> {
+                val stationQuery = if (command.contains("interativa")) "Interativa" else null
+                onOpenRadio(stationQuery)
+                showMusicAction(
+                    if (stationQuery != null) "Abrindo a Rádio Interativa e iniciando a transmissão."
+                    else "Abrindo a Rádio KeuMusic Top e iniciando uma emissora."
+                )
+            }
             listOf(
                 "proxima", "troca de musica", "trocar musica", "troca a musica", "outra musica",
                 "passa a musica", "passa pra proxima", "pula", "pula a musica", "pula pra proxima",
@@ -484,8 +498,8 @@ fun KeuMusicAiConversation(
                     onVoiceSearch(query)
                     showMusicAction("Procurando $query. 🎵")
                 } else {
-                    waitingForCommand = true
-                    speak("Qual música ou artista você quer ouvir?")
+                    onVoiceSearch("músicas populares")
+                    showMusicAction("Vou escolher uma música para você. 🎵")
                 }
             }
             listOf("esta me ouvindo", "voce me ouve", "consegue me ouvir", "esta escutando", "voce esta ouvindo").any(command::contains) ->
