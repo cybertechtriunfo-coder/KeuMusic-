@@ -118,6 +118,8 @@ fun KeuMusicAiConversation(
     }
 
     fun stopVoiceService() {
+        context.getSharedPreferences("keumusic_ai_runtime", android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("voice_output_active", false).apply()
         runCatching {
             context.startService(
                 Intent(context, KeuMusicAiVoiceService::class.java)
