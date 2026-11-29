@@ -8,6 +8,8 @@ import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.first
 import moe.rukamori.archivetune.constants.AiApiKeyKey
 import moe.rukamori.archivetune.constants.AiCustomEndpointKey
@@ -84,7 +86,9 @@ object KeuMusicAiBrain {
 
         val failures = mutableListOf<String>()
         var lastError: Exception? = null
-        for (candidate in candidates) {
+        try {
+        withTimeout(12_000L) {
+        for (candidate in candidates.take(3)) {
             val cooldownKey = "until_${candidate.provider.name}"
             val cooldownUntil = context.getSharedPreferences(FailoverPrefs, Context.MODE_PRIVATE)
                 .getLong(cooldownKey, 0L)
@@ -127,11 +131,15 @@ object KeuMusicAiBrain {
             }
         }
 
-        val summary = failures.take(4).joinToString("; ")
+        val summary = failures.take(3).joinToString("; ")
         throw AiServiceException(
             "Não consegui acessar os provedores configurados. O Keu preservou a conversa; confira as chaves e os limites de API. $summary",
             lastError,
         )
+        }
+        } catch (timeout: TimeoutCancellationException) {
+            return@withContext "Não consegui conectar à inteligência agora. Mas continuo pronto para controlar suas músicas localmente."
+        }
     }
 
     private fun offlineReply(question: String): String {
@@ -148,7 +156,7 @@ object KeuMusicAiBrain {
             normalized.contains("seu nome") || normalized.contains("quem é você") || normalized.contains("quem e voce") ->
                 "Sou o KeuMusic, mas pode me chamar de Keu. Fui criado por Cleudeson Soares."
             else ->
-                "Estou ativo no modo local. Os comandos de música continuam disponíveis, mas as respostas para perguntas gerais dependem da conexão inteligente central do KeuMusic."
+                "No momento, estou sem conexão com a inteligência online. Os controles de música continuam funcionando diretamente no aparelho."
         }
     }
 }
