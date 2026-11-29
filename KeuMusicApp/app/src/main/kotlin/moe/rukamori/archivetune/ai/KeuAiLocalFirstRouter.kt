@@ -36,9 +36,9 @@ internal object KeuAiLocalFirstRouter {
         val rememberedFacts = if (memoryEnabled) KeuLongTermMemory.find(context).take(5) else emptyList()
         val answer = when {
             !memoryEnabled ->
-                "A memória local está desativada, senhor. Quando estiver ativada, posso guardar lembranças neste aparelho."
+                "A memória local está desativada, Quando estiver ativada, posso guardar lembranças neste aparelho."
             rememberedFacts.isEmpty() ->
-                "Ainda não tenho lembranças salvas, senhor. Posso guardar informações quando a memória local estiver ativada."
+                "Ainda não tenho lembranças salvas, Posso guardar informações quando a memória local estiver ativada."
             else ->
                 "Estas são algumas coisas que tenho salvas sobre você: " + rememberedFacts.joinToString("; ") + "."
         }
@@ -61,7 +61,7 @@ internal object KeuAiLocalFirstRouter {
 
         val answer = when {
             isGreeting(normalized) ->
-                "Olá! Estou por aqui, senhor. Posso ajudar com suas músicas e com os recursos do KeuMusic."
+                "Olá! Estou por aqui, Posso ajudar com suas músicas e com os recursos do KeuMusic."
 
             asksCreator(normalized) ->
                 "Fui criado por Cleudeson Soares, idealizador do KeuMusic."
@@ -70,7 +70,7 @@ internal object KeuAiLocalFirstRouter {
                 "Sou o KeuMusic, mas pode me chamar de Keu. Fui criado por Cleudeson Soares."
 
             isUnsureOrRecommendation(normalized) ->
-                "Se estiver em dúvida, senhor, abra a aba Explorar. Lá você encontra músicas, artistas, álbuns, playlists, rádio e vídeos para descobrir."
+                "Se estiver em dúvida, abra a aba Explorar. Lá você encontra músicas, artistas, álbuns, playlists, rádio e vídeos para descobrir."
 
             asksForHelp(normalized) ->
                 "Posso ajudar a encontrar músicas, controlar a reprodução e descobrir os recursos do aplicativo. Se não souber por onde começar, abra Explorar."
