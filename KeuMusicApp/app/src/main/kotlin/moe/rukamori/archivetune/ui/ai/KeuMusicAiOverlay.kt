@@ -279,12 +279,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                                     gazeY = (center.y / size.height.coerceAtLeast(1) * 2f - 1f).coerceIn(-1f, 1f)
                                 }
                             }
-                            .pointerInput(Unit) {
-                                androidx.compose.foundation.gestures.detectTapGestures {
-                                    reactToAvatarTouch(it, size.width.toFloat(), size.height.toFloat(), doubleTap = false)
-                                    controlsVisible = !controlsVisible
-                                }
-                            },
+                            ,
                         contentAlignment = Alignment.Center,
                     ) {
                         HologramFace(
@@ -296,7 +291,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel) {
                             touchReaction = touchReaction,
                             onTouch = { position, width, height, doubleTap ->
                                 reactToAvatarTouch(position, width, height, doubleTap)
-                                controlsVisible = true
+                                controlsVisible = !controlsVisible
                             },
                         )
                     }
