@@ -72,7 +72,6 @@ fun KeuMusicAiConversation(
     var isThinking by remember { mutableStateOf(false) }
     var input by rememberSaveable { mutableStateOf("") }
     var voiceReady by remember { mutableStateOf(false) }
-    var offlineVoiceReady by remember { mutableStateOf(false) }
     var systemTts by remember { mutableStateOf<TextToSpeech?>(null) }
     var systemTtsReady by remember { mutableStateOf(false) }
     var systemTtsInitFinished by remember { mutableStateOf(false) }
@@ -95,7 +94,6 @@ fun KeuMusicAiConversation(
     var lastHandledTranscript by remember { mutableStateOf("") }
     var lastHandledTranscriptAt by remember { mutableStateOf(0L) }
     val voiceEngine = remember(context) { KeuOfflineSpeechEngine(context) }
-    val ttsEngine = remember(context) { KeuOfflineTtsEngine(context) }
     val cloudTtsEngine = remember(context) { KeuElevenLabsTtsEngine(context) }
 
     // Android TTS is permitted only when a masculine pt-BR voice is positively
@@ -259,20 +257,6 @@ fun KeuMusicAiConversation(
         }
     }
 
-    // Prepare the bundled male pt-BR voice in the background. Once loaded,
-    // short command acknowledgements use it locally instead of waiting for a
-    // network round-trip to ElevenLabs.
-    LaunchedEffect(ttsEngine) {
-        try {
-            ttsEngine.initialize { message -> voiceStatus = message }
-            offlineVoiceReady = true
-            voiceStatus = "Voz masculina local do Keu pronta • respostas rápidas"
-        } catch (error: Exception) {
-            offlineVoiceReady = false
-            voiceStatus = "Voz local em preparação • a voz online continua disponível."
-        }
-    }
-
     // The official ElevenLabs voice remains the preferred voice for longer answers.
     LaunchedEffect(cloudTtsEngine) {
         voiceReady = true
@@ -324,9 +308,9 @@ fun KeuMusicAiConversation(
 
     fun playAnswer(answer: String) {
         conversationScope.launch {
-            // Short acknowledgements use the bundled male pt-BR voice locally,
-            // avoiding a network round-trip. Longer conversational answers keep
-            // the official ElevenLabs voice.
+            // Every spoken response uses the exact official ElevenLabs voice.
+            // The bundled Piper voice is reserved for offline accessibility tests,
+            // never as an automatic substitute that changes Keu's identity.
             val onStart = {
                 voiceEngine.setOutputActive(true)
                 onSpeakingChanged(true)
@@ -335,35 +319,19 @@ fun KeuMusicAiConversation(
                 voiceEngine.setOutputActive(false)
                 onSpeakingChanged(false)
             }
-            ttsEngine.stop()
             cloudTtsEngine.stop()
-            if (offlineVoiceReady && answer.length <= 180) {
-                ttsEngine.speak(
+            try {
+                cloudTtsEngine.speak(
                     text = answer,
                     onStart = onStart,
                     onDone = {
                         onDone()
-                        voiceStatus = "Keu respondeu • voz masculina offline"
-                    },
-                    onError = { detail ->
-                        onDone()
-                        voiceStatus = "A voz local falhou: ${detail.take(100)}"
+                        voiceStatus = "Keu falou • voz oficial ElevenLabs"
                     },
                 )
-            } else {
-                try {
-                    cloudTtsEngine.speak(
-                        text = answer,
-                        onStart = onStart,
-                        onDone = {
-                            onDone()
-                            voiceStatus = "Keu falou • voz oficial ElevenLabs"
-                        },
-                    )
-                } catch (_: Exception) {
-                    onDone()
-                    voiceStatus = "A voz oficial KeuMusic está temporariamente indisponível. A resposta continua no histórico da conversa."
-                }
+            } catch (_: Exception) {
+                onDone()
+                voiceStatus = "A voz oficial KeuMusic está temporariamente indisponível. A resposta continua no histórico da conversa."
             }
         }
     }
@@ -664,10 +632,9 @@ fun KeuMusicAiConversation(
         }
     }
 
-    DisposableEffect(ttsEngine, cloudTtsEngine) {
+    DisposableEffect(cloudTtsEngine) {
         onDispose {
             cloudTtsEngine.stop()
-            ttsEngine.release()
             onSpeakingChanged(false)
         }
     }
