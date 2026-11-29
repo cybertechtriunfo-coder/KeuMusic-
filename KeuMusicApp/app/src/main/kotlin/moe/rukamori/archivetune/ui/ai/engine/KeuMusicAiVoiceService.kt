@@ -78,6 +78,10 @@ class KeuMusicAiVoiceService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
 
+        speechEngine.setOutputActive(
+            getSharedPreferences("keumusic_ai_runtime", MODE_PRIVATE)
+                .getBoolean("voice_output_active", false),
+        )
         speechEngine.start(
             status = { status ->
                 sendBroadcast(
