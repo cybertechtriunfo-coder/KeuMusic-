@@ -44,6 +44,7 @@ class KeuOfflineSpeechEngine(private val context: Context) {
     @Volatile private var outputActive = false
     @Volatile private var recognizer: OfflineRecognizer? = null
     @Volatile private var worker: Thread? = null
+    @Volatile private var activeRecord: AudioRecord? = null
     @Volatile private var onStatus: (String) -> Unit = {}
     @Volatile private var onTranscript: (String) -> Unit = {}
 
@@ -66,7 +67,10 @@ class KeuOfflineSpeechEngine(private val context: Context) {
     fun stop() {
         running = false
         worker?.interrupt()
-        runCatching { worker?.join(1_000) }
+        // AudioRecord.read() may not react to Thread.interrupt(); explicitly stop the
+        // active recorder so the foreground service can shut down without a stuck mic.
+        runCatching { activeRecord?.stop() }
+        runCatching { worker?.join(1_500) }
         worker = null
     }
 
@@ -226,6 +230,7 @@ class KeuOfflineSpeechEngine(private val context: Context) {
         var echo: AcousticEchoCanceler? = null
         try {
             if (record.state != AudioRecord.STATE_INITIALIZED) error("Não foi possível abrir o microfone.")
+            activeRecord = record
             if (AcousticEchoCanceler.isAvailable()) {
                 echo = runCatching { AcousticEchoCanceler.create(record.audioSessionId)?.apply { enabled = true } }.getOrNull()
             }
@@ -283,6 +288,7 @@ class KeuOfflineSpeechEngine(private val context: Context) {
         } finally {
             runCatching { record.stop() }
             record.release()
+            if (activeRecord === record) activeRecord = null
             echo?.release()
         }
     }
