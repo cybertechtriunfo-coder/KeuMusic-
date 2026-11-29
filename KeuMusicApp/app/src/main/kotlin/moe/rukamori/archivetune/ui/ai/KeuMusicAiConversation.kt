@@ -497,11 +497,11 @@ fun KeuMusicAiConversation(
                 KeuLongTermMemory.clear(context)
                 speak("Pronto! Apaguei as lembranças de longo prazo que estavam salvas neste aparelho.")
             }
-            listOf("proxima", "troca de musica", "trocar musica", "outra musica", "passa a musica", "pula a musica", "avanca").any(command::contains) -> {
+            listOf("proxima", "troca de musica", "trocar musica", "outra musica", "passa a musica", "passa pra proxima", "pula", "pula a musica", "muda de musica", "proxima faixa", "avanca").any(command::contains) -> {
                 onPlayNext()
                 speak(listOf("Beleza! Vamos para a próxima.", "Pode deixar, já estou trocando.", "Pronto! Próxima música na área.").random())
             }
-            listOf("musica anterior", "volta a musica", "voltar musica", "faixa anterior", "volta uma").any(command::contains) -> {
+            listOf("musica anterior", "volta a musica", "voltar musica", "faixa anterior", "volta uma", "volta pra anterior", "faixa passada").any(command::contains) -> {
                 onPlayPrevious()
                 speak("Claro! Voltando para a música anterior.")
             }
@@ -515,11 +515,11 @@ fun KeuMusicAiConversation(
             }
             command.startsWith("toca ") || command.startsWith("tocar ") ||
                 command.startsWith("quero tocar ") || command.startsWith("coloca ") ||
-                command.startsWith("quero ouvir ") || command.startsWith("reproduz ") ||
-                command.startsWith("toque ") -> {
+                command.startsWith("quero ouvir ") || command.startsWith("quero escutar ") ||
+                command.startsWith("reproduz ") || command.startsWith("toque ") -> {
                 val query = command
-                    .replace(Regex("^(toca|tocar|quero tocar|toque|coloca|reproduz|quero ouvir)\\s+"), "")
-                    .replace(Regex("^(uma musica|musica|o album|album)\\s+"), "")
+                    .replace(Regex("^(coloca pra tocar|bota pra tocar|toca|tocar|quero tocar|toque|coloca|reproduz|quero ouvir|quero escutar)\\s+"), "")
+                    .replace(Regex("^(a musica|uma musica|musica|o album|album|a faixa|faixa)\\s+"), "")
                     .trim()
                 if (query.isNotBlank()) {
                     onVoiceSearch(query)
