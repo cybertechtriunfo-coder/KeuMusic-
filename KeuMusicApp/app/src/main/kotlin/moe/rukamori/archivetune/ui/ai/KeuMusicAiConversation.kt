@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.text.Normalizer
@@ -345,6 +346,9 @@ fun KeuMusicAiConversation(
                         voiceStatus = "Keu falou • voz oficial ElevenLabs"
                     },
                 )
+            } catch (cancelled: CancellationException) {
+                onDone()
+                throw cancelled
             } catch (error: Exception) {
                 onDone()
                 val detail = error.message.orEmpty().take(110)
