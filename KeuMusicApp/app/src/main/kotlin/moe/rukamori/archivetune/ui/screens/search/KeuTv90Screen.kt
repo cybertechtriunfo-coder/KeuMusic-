@@ -1,55 +1,79 @@
 /*
- * KeuMusic | KeuTV90
- * Retro television channels opened inside KeuMusic.
+ * KeuMusic (2026) | Modified work by MuwMix
+ * KEUFLIX | Saimo TV integration
+ * GPL-3.0 License
  */
 package moe.rukamori.archivetune.ui.screens.search
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavController
 
-private const val KEUTV90_URL = "https://tv90.com.br/"
+private const val KEUFLIX_HOME_URL = "https://saimo-tv.com.br/"
+private const val KEUFLIX_SETUP_URL = "https://saimo-tv.com.br/ajustes#minhas-listas"
+private const val KEUFLIX_MOVIES_LIST = "https://filmes-saimo.pages.dev/"
+private const val KEUFLIX_CHANNELS_LIST = "https://canais-saimo.pages.dev/"
+private const val KEUFLIX_PREFS = "keuflix_saimo_setup"
+
+private val KeuFlixRed = Color(0xFFE50914)
+private val KeuFlixBlack = Color(0xFF080808)
+private val KeuFlixPanel = Color(0xFF191919)
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -57,13 +81,20 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun KeuTv90Screen(navController: NavController) {
     val context = LocalContext.current
+    val prefs = remember(context) {
+        context.getSharedPreferences(KEUFLIX_PREFS, Context.MODE_PRIVATE)
+    }
+    var setupComplete by rememberSaveable {
+        mutableStateOf(prefs.getBoolean("setup_complete", false))
+    }
+    var showListGuide by rememberSaveable { mutableStateOf(!setupComplete) }
+    var showSaimoSettings by rememberSaveable { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var canGoBack by remember { mutableStateOf(false) }
-    var pageTitle by remember { mutableStateOf("KeuTV90 • Clássicos dos anos 90") }
+    var pageTitle by remember { mutableStateOf("Filmes, séries e canais") }
     var fullScreenView by remember { mutableStateOf<View?>(null) }
     var fullScreenCallback by remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
 
@@ -74,116 +105,220 @@ fun KeuTv90Screen(navController: NavController) {
         callback?.onCustomViewHidden()
     }
 
-    BackHandler(enabled = fullScreenView != null) {
-        exitFullScreen()
+    fun copyLink(label: String, link: String) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, link))
     }
 
-    BackHandler(enabled = fullScreenView == null && canGoBack) {
+    BackHandler(enabled = fullScreenView != null) { exitFullScreen() }
+    BackHandler(enabled = fullScreenView == null && showSaimoSettings && canGoBack) {
+        webView?.goBack()
+    }
+    BackHandler(enabled = fullScreenView == null && showSaimoSettings && !canGoBack) {
+        showSaimoSettings = false
+        showListGuide = true
+    }
+    BackHandler(enabled = fullScreenView == null && !showSaimoSettings && !showListGuide && canGoBack) {
         webView?.goBack()
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier.fillMaxSize().background(KeuFlixBlack),
+    ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 30.dp, start = 12.dp, end = 12.dp, bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 30.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            OutlinedButton(onClick = {
-                if (fullScreenView != null) exitFullScreen()
-                else if (webView?.canGoBack() == true) webView?.goBack()
-                else navController.navigateUp()
-            }) {
-                Text("Voltar")
-            }
+            OutlinedButton(
+                onClick = {
+                    when {
+                        fullScreenView != null -> exitFullScreen()
+                        showSaimoSettings -> {
+                            showSaimoSettings = false
+                            showListGuide = true
+                        }
+                        showListGuide && setupComplete -> showListGuide = false
+                        else -> navController.navigateUp()
+                    }
+                },
+            ) { Text("Voltar") }
             Column(Modifier.weight(1f)) {
-                Text("KeuTV90", style = MaterialTheme.typography.titleMedium)
-                Text(pageTitle, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                Text("KEUFLIX", color = KeuFlixRed, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Text(
+                    if (showSaimoSettings) "Configuração das listas"
+                    else if (showListGuide) "Ativação única da Saímo"
+                    else pageTitle,
+                    color = Color.LightGray,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                )
+            }
+            if (!showListGuide && !showSaimoSettings) {
+                OutlinedButton(onClick = { showListGuide = true }) { Text("Listas") }
             }
         }
 
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = {
-                WebView(context).apply {
-                    layoutParams = ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT,
+        when {
+            showListGuide -> {
+                Column(
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        "Sua central de entretenimento",
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center,
                     )
-                    setLayerType(View.LAYER_TYPE_HARDWARE, null)
-                    isVerticalScrollBarEnabled = false
-                    isHorizontalScrollBarEnabled = false
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.loadsImagesAutomatically = true
-                    settings.mediaPlaybackRequiresUserGesture = false
-                    settings.javaScriptCanOpenWindowsAutomatically = true
-                    settings.setSupportMultipleWindows(false)
-                    settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
-                    webChromeClient = object : WebChromeClient() {
-                        override fun onShowCustomView(view: View, callback: CustomViewCallback) {
-                            fullScreenCallback?.onCustomViewHidden()
-                            (view.parent as? ViewGroup)?.removeView(view)
-                            fullScreenView = view
-                            fullScreenCallback = callback
-                        }
-
-                        override fun onHideCustomView() {
-                            val callback = fullScreenCallback
-                            fullScreenCallback = null
-                            fullScreenView = null
-                            callback?.onCustomViewHidden()
-                        }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Copie cada endereço abaixo e cole na categoria correspondente em Minhas Listas, no site da Saímo TV. Faça isso somente na primeira configuração.",
+                        color = Color(0xFFBDBDBD),
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(22.dp))
+                    KeuFlixListCard(
+                        title = "FILMES E SÉRIES",
+                        subtitle = "Copie este link e cole na aba de filmes e séries da Saímo.",
+                        link = KEUFLIX_MOVIES_LIST,
+                        onCopy = { copyLink("KEUFLIX • Filmes e séries", KEUFLIX_MOVIES_LIST) },
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    KeuFlixListCard(
+                        title = "CANAIS",
+                        subtitle = "Copie este link e cole na aba de canais da Saímo.",
+                        link = KEUFLIX_CHANNELS_LIST,
+                        onCopy = { copyLink("KEUFLIX • Canais", KEUFLIX_CHANNELS_LIST) },
+                    )
+                    Spacer(Modifier.height(22.dp))
+                    Button(
+                        onClick = { showSaimoSettings = true },
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = KeuFlixRed, contentColor = Color.White),
+                    ) { Text("ABRIR AJUSTES DA SAÍMO", fontWeight = FontWeight.Bold) }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "Depois de salvar as duas listas no site, volte aqui e toque em “Já ativei”.",
+                        color = Color(0xFF929292),
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    if (setupComplete) {
+                        OutlinedButton(
+                            onClick = { showListGuide = false },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("Continuar para o KEUFLIX") }
                     }
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                            return false
-                        }
-
-                        override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-                            canGoBack = view.canGoBack()
-                        }
-
-                        override fun onPageFinished(view: WebView, url: String?) {
-                            canGoBack = view.canGoBack()
-                            pageTitle = view.title?.takeIf { it.isNotBlank() } ?: "Canais clássicos"
-                        }
-                    }
-                    // Load exactly once; never restart navigation during Compose recomposition.
-                    loadUrl(KEUTV90_URL)
-                    webView = this
                 }
-            },
-            update = { view ->
-                webView = view
-            },
-        )
+            }
+            showSaimoSettings -> {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = {
+                        WebView(context).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.loadsImagesAutomatically = true
+                            settings.mediaPlaybackRequiresUserGesture = false
+                            settings.javaScriptCanOpenWindowsAutomatically = true
+                            settings.setSupportMultipleWindows(false)
+                            settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+                            webChromeClient = object : WebChromeClient() {
+                                override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+                                    fullScreenCallback?.onCustomViewHidden()
+                                    (view.parent as? ViewGroup)?.removeView(view)
+                                    fullScreenView = view
+                                    fullScreenCallback = callback
+                                }
+                                override fun onHideCustomView() { exitFullScreen() }
+                            }
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = false
+                                override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                                    canGoBack = view.canGoBack()
+                                }
+                                override fun onPageFinished(view: WebView, url: String?) {
+                                    canGoBack = view.canGoBack()
+                                    pageTitle = view.title?.takeIf { it.isNotBlank() } ?: "Minhas Listas"
+                                }
+                            }
+                            loadUrl(KEUFLIX_SETUP_URL)
+                            webView = this
+                        }
+                    },
+                    update = { webView = it },
+                )
+                Button(
+                    onClick = {
+                        prefs.edit().putBoolean("setup_complete", true).apply()
+                        setupComplete = true
+                        showSaimoSettings = false
+                        showListGuide = false
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).height(52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = KeuFlixRed, contentColor = Color.White),
+                ) { Text("JÁ ATIVEI — ENTRAR NO KEUFLIX", fontWeight = FontWeight.Bold) }
+            }
+            else -> {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = {
+                        WebView(context).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.loadsImagesAutomatically = true
+                            settings.mediaPlaybackRequiresUserGesture = false
+                            settings.javaScriptCanOpenWindowsAutomatically = true
+                            settings.setSupportMultipleWindows(false)
+                            settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+                            webChromeClient = object : WebChromeClient() {
+                                override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+                                    fullScreenCallback?.onCustomViewHidden()
+                                    (view.parent as? ViewGroup)?.removeView(view)
+                                    fullScreenView = view
+                                    fullScreenCallback = callback
+                                }
+                                override fun onHideCustomView() { exitFullScreen() }
+                            }
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = false
+                                override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                                    canGoBack = view.canGoBack()
+                                }
+                                override fun onPageFinished(view: WebView, url: String?) {
+                                    canGoBack = view.canGoBack()
+                                    pageTitle = view.title?.takeIf { it.isNotBlank() } ?: "KEUFLIX"
+                                }
+                            }
+                            loadUrl(KEUFLIX_HOME_URL)
+                            webView = this
+                        }
+                    },
+                    update = { webView = it },
+                )
+            }
+        }
     }
 
     if (fullScreenView != null) {
         Dialog(
             onDismissRequest = { exitFullScreen() },
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
-            ),
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
             val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
             DisposableEffect(dialogWindow) {
-                val controller = dialogWindow?.let {
-                    WindowCompat.getInsetsController(it, it.decorView)
-                }
-                controller?.systemBarsBehavior =
-                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                val controller = dialogWindow?.let { WindowCompat.getInsetsController(it, it.decorView) }
+                controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 controller?.hide(WindowInsetsCompat.Type.systemBars())
-                onDispose {
-                    controller?.show(WindowInsetsCompat.Type.systemBars())
-                }
+                onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
             }
-            Box(
-                modifier = Modifier.fillMaxSize().background(Color.Black),
-            ) {
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { FrameLayout(context) },
@@ -193,13 +328,10 @@ fun KeuTv90Screen(navController: NavController) {
                             container.removeAllViews()
                             (videoView?.parent as? ViewGroup)?.removeView(videoView)
                             if (videoView != null) {
-                                container.addView(
-                                    videoView,
-                                    FrameLayout.LayoutParams(
-                                        ViewGroup.LayoutParams.MATCH_PARENT,
-                                        ViewGroup.LayoutParams.MATCH_PARENT,
-                                    ),
-                                )
+                                container.addView(videoView, FrameLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                ))
                             }
                         }
                     },
@@ -217,6 +349,32 @@ fun KeuTv90Screen(navController: NavController) {
             webView?.webChromeClient = null
             webView?.destroy()
             webView = null
+        }
+    }
+}
+
+@Composable
+private fun KeuFlixListCard(
+    title: String,
+    subtitle: String,
+    link: String,
+    onCopy: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = KeuFlixPanel,
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(title, color = KeuFlixRed, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+            Spacer(Modifier.height(6.dp))
+            Text(subtitle, color = Color(0xFFDDDDDD), style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(10.dp))
+            Text(link, color = Color.White, style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(onClick = onCopy, modifier = Modifier.fillMaxWidth()) {
+                Text("COPIAR LINK")
+            }
         }
     }
 }
