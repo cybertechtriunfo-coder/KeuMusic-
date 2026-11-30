@@ -5,6 +5,10 @@ on:
   push:
     branches:
       - keumusic-audio-engine
+      - rebuild/keumusic-ai-core-20261130
+  pull_request:
+    branches:
+      - integracao-motor-video-yt-dlp-20261122
 
 jobs:
   build:
@@ -29,9 +33,12 @@ jobs:
           ln -sfn android-37.0 "$SDK_PLATFORMS/android-37"
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
+      - name: Executar testes unitarios da base IA
+        working-directory: KeuMusicApp
+        run: ./gradlew --no-daemon --no-configuration-cache :app:testGmsMobileArm64DebugUnitTest --tests 'moe.rukamori.archivetune.ai.core.KeuAiTextRouterTest'
       - name: Compilar KeuMusic Release ARM64
         working-directory: KeuMusicApp
-        run: ./gradlew :app:assembleGmsMobileArm64Release
+        run: ./gradlew --no-daemon --no-configuration-cache :app:assembleGmsMobileArm64Release
       - name: Guardar APK
         uses: actions/upload-artifact@v4
         with:
