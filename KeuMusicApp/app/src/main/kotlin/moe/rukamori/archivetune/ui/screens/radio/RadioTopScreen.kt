@@ -203,7 +203,7 @@ fun KeuTubShortcut(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 
 @Composable
-fun KeuTv90Shortcut(onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun KeuFlixShortcut(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).height(100.dp),
@@ -214,10 +214,10 @@ fun KeuTv90Shortcut(onClick: () -> Unit, modifier: Modifier = Modifier) {
         Box(Modifier.fillMaxSize().background(
             Brush.linearGradient(listOf(Color(0xFF17212B), Color(0xFF38556A), Color(0xFF111827)))
         )) {
-            Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 12.dp).size(80.dp).clip(RoundedCornerShape(16.dp))) {
+            Box(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 10.dp).size(84.dp).clip(RoundedCornerShape(16.dp))) {
                 Image(
                     painter = painterResource(R.drawable.keutv90_logo_image),
-                    contentDescription = "KeuTV90",
+                    contentDescription = "KEUFLIX",
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Fit,
                 )
@@ -226,8 +226,8 @@ fun KeuTv90Shortcut(onClick: () -> Unit, modifier: Modifier = Modifier) {
                 Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Black.copy(alpha = 0.16f), Color.Transparent))
             ))
             Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 92.dp, bottom = 14.dp)) {
-                Text("KeuTV90", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Canais de TV • Clássicos dos anos 90", color = Color.White.copy(alpha = .9f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 14.sp)
+                Text("KEUFLIX", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Filmes, séries e canais de TV", color = Color.White.copy(alpha = .9f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 14.sp)
             }
         }
     }
