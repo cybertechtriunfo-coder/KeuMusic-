@@ -14,6 +14,7 @@ import android.graphics.BitmapFactory
 import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -100,6 +101,7 @@ fun KeuTv90Screen(navController: NavController) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var canGoBack by remember { mutableStateOf(false) }
     var pageTitle by remember { mutableStateOf("Filmes, séries e canais") }
+    var copiedLabel by rememberSaveable { mutableStateOf<String?>(null) }
     var fullScreenView by remember { mutableStateOf<View?>(null) }
     var fullScreenCallback by remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
 
@@ -113,6 +115,8 @@ fun KeuTv90Screen(navController: NavController) {
     fun copyLink(label: String, link: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText(label, link))
+        copiedLabel = label
+        Toast.makeText(context, "Link copiado! Agora abra os ajustes da Saímo e cole na categoria correta.", Toast.LENGTH_LONG).show()
     }
 
     BackHandler(enabled = fullScreenView != null) { exitFullScreen() }
@@ -196,6 +200,7 @@ fun KeuTv90Screen(navController: NavController) {
                         title = "FILMES E SÉRIES",
                         subtitle = "Copie este link e cole na aba de filmes e séries da Saímo.",
                         link = KEUFLIX_MOVIES_LIST,
+                        copied = copiedLabel == "KEUFLIX • Filmes e séries",
                         onCopy = { copyLink("KEUFLIX • Filmes e séries", KEUFLIX_MOVIES_LIST) },
                     )
                     Spacer(Modifier.height(14.dp))
@@ -203,11 +208,15 @@ fun KeuTv90Screen(navController: NavController) {
                         title = "CANAIS",
                         subtitle = "Copie este link e cole na aba de canais da Saímo.",
                         link = KEUFLIX_CHANNELS_LIST,
+                        copied = copiedLabel == "KEUFLIX • Canais",
                         onCopy = { copyLink("KEUFLIX • Canais", KEUFLIX_CHANNELS_LIST) },
                     )
                     Spacer(Modifier.height(22.dp))
                     Button(
-                        onClick = { showSaimoSettings = true },
+                        onClick = {
+                            showSaimoSettings = true
+                            Toast.makeText(context, "Abrindo Minhas Listas da Saímo...", Toast.LENGTH_SHORT).show()
+                        },
                         modifier = Modifier.fillMaxWidth().height(54.dp),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = KeuFlixRed, contentColor = Color.White),
@@ -370,6 +379,7 @@ private fun KeuFlixListCard(
     title: String,
     subtitle: String,
     link: String,
+    copied: Boolean,
     onCopy: () -> Unit,
 ) {
     Surface(
@@ -385,7 +395,7 @@ private fun KeuFlixListCard(
             Text(link, color = Color.White, style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(12.dp))
             OutlinedButton(onClick = onCopy, modifier = Modifier.fillMaxWidth()) {
-                Text("COPIAR LINK")
+                Text(if (copied) "COPIADO ✓" else "COPIAR LINK")
             }
         }
     }
