@@ -195,7 +195,7 @@ android {
     buildTypes {
         release {
             // This branch is an isolated AI rebuild. Never install over the official app.
-            applicationIdSuffix = if (isCanary) ".ia-rebuild.canary" else ".ia-rebuild"
+            applicationIdSuffix = if (isCanary) ".ia_rebuild.canary" else ".ia_rebuild"
             if (isCanary) {
                 manifestPlaceholders["appName"] = "@string/app_name_canary"
             } else {
@@ -226,7 +226,7 @@ android {
 
         debug {
             // Separate package from both the official release and legacy debug builds.
-            applicationIdSuffix = ".ia-rebuild.debug"
+            applicationIdSuffix = ".ia_rebuild.debug"
             isDebuggable = true
         }
     }
