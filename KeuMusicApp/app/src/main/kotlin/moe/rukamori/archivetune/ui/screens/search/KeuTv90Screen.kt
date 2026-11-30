@@ -7,6 +7,7 @@ package moe.rukamori.archivetune.ui.screens.search
 
 import android.annotation.SuppressLint
 import android.content.ClipData
+import android.content.Intent
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Bitmap
@@ -18,6 +19,7 @@ import android.widget.Toast
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import android.net.Uri
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
@@ -274,6 +276,16 @@ fun KeuTv90Screen(navController: NavController) {
                     },
                     update = { webView = it },
                 )
+                OutlinedButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(KEUFLIX_SETUP_URL)))
+                        }.onFailure {
+                            Toast.makeText(context, "Não foi possível abrir o navegador.", Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(46.dp),
+                ) { Text("ABRIR NO NAVEGADOR") }
                 Button(
                     onClick = {
                         prefs.edit().putBoolean("setup_complete", true).apply()
