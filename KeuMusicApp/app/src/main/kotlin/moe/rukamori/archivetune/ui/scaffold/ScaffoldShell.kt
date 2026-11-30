@@ -56,7 +56,7 @@ import moe.rukamori.archivetune.ui.utils.LocalGlobalVisibility
 import moe.rukamori.archivetune.ui.utils.LocalPlayerIsExpanded
 import moe.rukamori.archivetune.utils.SyncUtils
 import moe.rukamori.archivetune.utils.rememberPreference
-import moe.rukamori.archivetune.ui.ai.KeuMusicAiOverlay
+import moe.rukamori.archivetune.ui.ai.KeuMusicAiActivationOverlay
 
 @Composable
 fun ScaffoldShell(
@@ -238,7 +238,7 @@ fun ScaffoldShell(
                         )
 
                         if (keuMusicAiEnabled && contentMounted && splashDone) {
-                            KeuMusicAiOverlay(playerViewModel, navController)
+                            KeuMusicAiActivationOverlay(enabled = keuMusicAiEnabled)
                         }
                     }
                 }
