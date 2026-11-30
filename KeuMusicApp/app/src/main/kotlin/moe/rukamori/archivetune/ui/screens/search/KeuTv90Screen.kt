@@ -216,11 +216,8 @@ fun KeuTv90Screen(navController: NavController) {
                     Spacer(Modifier.height(22.dp))
                     Button(
                         onClick = {
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(KEUFLIX_SETUP_URL)))
-                            }.onFailure {
-                                Toast.makeText(context, "Não foi possível abrir a página. Tente novamente.", Toast.LENGTH_LONG).show()
-                            }
+                            showSaimoSettings = true
+                            showListGuide = false
                         },
                         modifier = Modifier.fillMaxWidth().height(54.dp),
                         shape = RoundedCornerShape(16.dp),
@@ -279,16 +276,6 @@ fun KeuTv90Screen(navController: NavController) {
                     },
                     update = { webView = it },
                 )
-                OutlinedButton(
-                    onClick = {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(KEUFLIX_SETUP_URL)))
-                        }.onFailure {
-                            Toast.makeText(context, "Não foi possível abrir o navegador.", Toast.LENGTH_LONG).show()
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(46.dp),
-                ) { Text("ABRIR NO NAVEGADOR") }
                 Button(
                     onClick = {
                         prefs.edit().putBoolean("setup_complete", true).apply()
