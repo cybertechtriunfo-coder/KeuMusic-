@@ -16,6 +16,7 @@ on:
       - work/keumusic-ai-opencompanion-adapt-20261126
       - feature/keutv90-in-app-20261128
       - feat/keumusic-hologram-companion-20261128
+      - feat/openjarvis-local-first-adaptation-20261129
   workflow_dispatch:
 
 permissions:
@@ -54,6 +55,10 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+
+      - name: Run KeuMusic AI unit tests
+        working-directory: KeuMusicApp
+        run: ./gradlew --no-daemon --no-configuration-cache :app:testGmsMobileUniversalDebugUnitTest --tests "moe.rukamori.archivetune.ai.KeuAiLocalFirstRouterTest"
 
       - name: Build KeuMusic Universal debug APK
         working-directory: KeuMusicApp

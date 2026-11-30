@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.room.withTransaction
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +21,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.constants.AutoDownloadOnLikeKey
+import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.db.MusicDatabase
 import moe.rukamori.archivetune.db.entities.Song
 import moe.rukamori.archivetune.db.entities.SongEntity
@@ -65,6 +67,7 @@ internal class QueueLibraryToggles(
         fun ensureScopesActive()
         suspend fun resolveVoiceMediaItems(query: String): List<MediaItem>
         fun playQueue(queue: Queue)
+        fun showToast(resId: Int)
         fun getCurrentSong(): Song?
         fun getCurrentMediaMetadata(): MediaMetadata?
         fun getCurrentMetadata(): MediaMetadata?
@@ -79,12 +82,23 @@ internal class QueueLibraryToggles(
         if (trimmed.isBlank()) return
         delegate.ensureScopesActive()
         scope.launch(SilentHandler) {
-            val mediaItems =
-                withContext(ioDispatcher) {
+            try {
+                val mediaItems = withContext(ioDispatcher) {
                     delegate.resolveVoiceMediaItems(trimmed)
                 }
-            if (mediaItems.isEmpty()) return@launch
-            delegate.playQueue(ListQueue(items = mediaItems))
+                if (mediaItems.isEmpty()) {
+                    Timber.tag("KeuMusicVoiceSearch").w("No results resolved for voice music request")
+                    delegate.showToast(R.string.voice_search_no_results)
+                    return@launch
+                }
+                Timber.tag("KeuMusicVoiceSearch").i("Resolved %d tracks for voice playback", mediaItems.size)
+                delegate.playQueue(ListQueue(items = mediaItems))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Timber.tag("KeuMusicVoiceSearch").e(error, "Voice music search or playback failed")
+                delegate.showToast(R.string.voice_search_failed)
+            }
         }
     }
 

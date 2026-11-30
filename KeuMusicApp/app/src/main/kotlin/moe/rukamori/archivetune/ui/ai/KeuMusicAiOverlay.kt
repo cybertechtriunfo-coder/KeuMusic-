@@ -121,7 +121,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel, navController: NavHostCo
     LaunchedEffect(Unit) {
         val preferences = context.getSharedPreferences("keumusic_ai_runtime", android.content.Context.MODE_PRIVATE)
         if (!preferences.getBoolean("welcome_presented", false)) {
-            preferences.edit().putBoolean("welcome_presented", true).apply()
+            // Keep the greeting eligible until the voice engine confirms playback.
             showIntro = true
         }
     }
@@ -197,6 +197,11 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel, navController: NavHostCo
                     } else {
                         navController.navigate(route) { launchSingleTop = true }
                     }
+                },
+                onWelcomeSpoken = {
+                    context.getSharedPreferences("keumusic_ai_runtime", android.content.Context.MODE_PRIVATE)
+                        .edit().putBoolean("welcome_presented", true).apply()
+                    showIntro = false
                 },
             )
         }

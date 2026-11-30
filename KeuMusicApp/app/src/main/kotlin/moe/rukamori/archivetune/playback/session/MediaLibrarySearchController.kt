@@ -20,6 +20,8 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -325,14 +327,22 @@ internal class MediaLibrarySearchController
         ): List<MediaItem> {
             val q = query.trim()
             if (q.isBlank()) return emptyList()
-            val offlineSongs = searchOfflineSongs(q, previewSize)
-            val existingIds = offlineSongs.items.mapTo(HashSet(offlineSongs.items.size * 2), ::searchSongIdentity)
-            val onlineSongs =
-                searchOnlineSongs(q, previewSize).filter { onlineItem ->
+            return coroutineScope {
+                // Local library and YouTube are searched concurrently so voice requests
+                // do not wait for the local database before starting the online lookup.
+                val offlineResult = async(Dispatchers.IO) { searchOfflineSongs(q, previewSize) }
+                val onlineResult = async(Dispatchers.IO) { searchOnlineSongs(q, previewSize) }
+                val offlineSongs = offlineResult.await()
+                val existingIds = offlineSongs.items.mapTo(
+                    HashSet(offlineSongs.items.size * 2),
+                    ::searchSongIdentity,
+                )
+                val onlineSongs = onlineResult.await().filter { onlineItem ->
                     existingIds.add(searchSongIdentity(onlineItem))
                 }
-            onlineSongs.forEach { onlineSearchItemCache[it.mediaId] = it }
-            return interleaveMediaItems(offlineSongs.items, onlineSongs).take(previewSize)
+                onlineSongs.forEach { onlineSearchItemCache[it.mediaId] = it }
+                interleaveMediaItems(offlineSongs.items, onlineSongs).take(previewSize)
+            }
         }
 
         fun searchSongIdentity(item: MediaItem): String = item.mediaId.removePrefix("${MediaLibraryTreeConstants.SONG}/")
@@ -342,7 +352,7 @@ internal class MediaLibrarySearchController
             previewSize: Int,
         ): List<MediaItem> {
             if (query.isBlank() || previewSize <= 0) return emptyList()
-            return withTimeoutOrNull(6_000L.milliseconds) {
+            return withTimeoutOrNull(4_500L.milliseconds) {
                 YouTube
                     .search(query, YouTube.SearchFilter.FILTER_SONG)
                     .getOrNull()

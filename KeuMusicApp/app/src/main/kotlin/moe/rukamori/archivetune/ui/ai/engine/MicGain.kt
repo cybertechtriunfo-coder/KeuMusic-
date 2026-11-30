@@ -37,8 +37,14 @@ internal class MicGain {
 
         val raw = rms(x)
         if (learn) {
-            // The noise floor follows the quietest blocks: down quickly, up only slowly, so speech doesn't raise it.
-            noiseFloor = if (raw < noiseFloor) noiseFloor * 0.7f + raw * 0.3f else noiseFloor * NOISE_RISE
+            // Learn only from frames classified as non-speech by the caller. Speech blocks
+            // must never push the noise floor upward, or the VAD threshold eventually rises
+            // above the user's voice and the assistant appears to stop hearing commands.
+            noiseFloor = if (raw < noiseFloor) {
+                noiseFloor * 0.7f + raw * 0.3f
+            } else {
+                noiseFloor * NOISE_RISE
+            }
             noiseFloor = noiseFloor.coerceIn(MIN_NOISE, MAX_NOISE)
         }
         envelope = maxOf(raw, envelope * ENVELOPE_FADE)

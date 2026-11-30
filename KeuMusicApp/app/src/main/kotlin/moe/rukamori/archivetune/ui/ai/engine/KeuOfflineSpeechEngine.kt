@@ -44,13 +44,16 @@ class KeuOfflineSpeechEngine(private val context: Context) {
     @Volatile private var outputActive = false
     @Volatile private var recognizer: OfflineRecognizer? = null
     @Volatile private var worker: Thread? = null
+    @Volatile private var activeRecord: AudioRecord? = null
     @Volatile private var onStatus: (String) -> Unit = {}
     @Volatile private var onTranscript: (String) -> Unit = {}
 
     fun start(status: (String) -> Unit, transcript: (String) -> Unit) {
         onStatus = status
         onTranscript = transcript
-        if (released || running) return
+        // Do not create a second AudioRecord while a previous worker is still
+        // unwinding from an interrupted native read or Whisper decode.
+        if (released || running || worker?.isAlive == true) return
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             postStatus("Permissão de microfone necessária.")
             return
@@ -65,9 +68,15 @@ class KeuOfflineSpeechEngine(private val context: Context) {
 
     fun stop() {
         running = false
-        worker?.interrupt()
-        runCatching { worker?.join(1_000) }
-        worker = null
+        val currentWorker = worker
+        currentWorker?.interrupt()
+        // AudioRecord.read() may not react to Thread.interrupt(); explicitly stop the
+        // active recorder so the foreground service can shut down without a stuck mic.
+        runCatching { activeRecord?.stop() }
+        runCatching { currentWorker?.join(2_500) }
+        // Keep the reference if native decode is still unwinding. A new start() will
+        // wait for the worker's finally block instead of opening a second microphone.
+        if (currentWorker?.isAlive != true && worker === currentWorker) worker = null
     }
 
     fun release() {
@@ -226,6 +235,7 @@ class KeuOfflineSpeechEngine(private val context: Context) {
         var echo: AcousticEchoCanceler? = null
         try {
             if (record.state != AudioRecord.STATE_INITIALIZED) error("Não foi possível abrir o microfone.")
+            activeRecord = record
             if (AcousticEchoCanceler.isAvailable()) {
                 echo = runCatching { AcousticEchoCanceler.create(record.audioSessionId)?.apply { enabled = true } }.getOrNull()
             }
@@ -238,7 +248,13 @@ class KeuOfflineSpeechEngine(private val context: Context) {
             var speechFrames = 0
             while (running && !released) {
                 val count = record.read(frame, 0, frame.size)
-                if (count <= 0) continue
+                if (count == AudioRecord.ERROR_DEAD_OBJECT) {
+                    error("O microfone foi desconectado pelo Android.")
+                }
+                if (count < 0) {
+                    error("Falha ao ler áudio do microfone (código $count).")
+                }
+                if (count == 0) continue
                 if (outputActive) {
                     preRoll.clear()
                     utterance.clear()
@@ -247,11 +263,13 @@ class KeuOfflineSpeechEngine(private val context: Context) {
                     continue
                 }
                 val samples = FloatArray(count) { frame[it] / 32768.0f }
-                // Jarvis-style adaptive gain makes quiet speech easier to detect while limiting
-                // amplification of room noise. Keep the raw RMS for voice activity detection.
-                val rawRms = micGain.process(samples)
+                // Classify the unamplified frame first. Only non-speech frames may
+                // update the adaptive noise floor; otherwise continuous speech gradually
+                // raises the VAD threshold until normal commands are ignored.
+                val rawRms = MicGain.rms(samples)
                 val voiceThreshold = maxOf(0.0015f, micGain.noiseFloor * 3.2f)
                 val voiced = rawRms > voiceThreshold
+                micGain.process(samples, learn = !voiced)
                 if (!speaking) {
                     preRoll.addLast(samples)
                     while (preRoll.size > 5) preRoll.removeFirst()
@@ -283,6 +301,7 @@ class KeuOfflineSpeechEngine(private val context: Context) {
         } finally {
             runCatching { record.stop() }
             record.release()
+            if (activeRecord === record) activeRecord = null
             echo?.release()
         }
     }

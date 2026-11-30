@@ -1,5 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
+    <string name="voice_search_no_results">Não encontrei essa música. Tente dizer o título e o artista.</string>
+    <string name="voice_search_failed">Não consegui iniciar a busca de música. Tente novamente.</string>
     <string name="playback_source">Source</string>
     <string name="source_yt_music">YT Music</string>
     <string name="source_flac">FLAC</string>
