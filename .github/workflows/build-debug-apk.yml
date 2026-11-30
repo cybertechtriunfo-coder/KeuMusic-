@@ -16,6 +16,7 @@ on:
       - work/keumusic-ai-opencompanion-adapt-20261126
       - feature/keutv90-in-app-20261128
       - feat/keumusic-hologram-companion-20261128
+      - rebuild/keumusic-ia-clean-20261130
   workflow_dispatch:
 
 permissions:
@@ -55,14 +56,18 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build KeuMusic Universal debug APK
+      - name: Run KeuMusic IA regression tests
+        working-directory: KeuMusicApp
+        run: ./gradlew --no-daemon --no-configuration-cache :app:testGmsMobileUniversalDebugUnitTest
+
+      - name: Build isolated KeuMusic IA rebuild debug APK
         working-directory: KeuMusicApp
         run: ./gradlew --no-daemon --no-configuration-cache :app:assembleGmsMobileUniversalDebug
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: KeuMusic-debug-Universal
+          name: KeuMusic-IA-Rebuild-debug-Universal
           path: KeuMusicApp/app/build/outputs/apk/gmsMobileUniversal/debug/*.apk
           if-no-files-found: error
           retention-days: 7
