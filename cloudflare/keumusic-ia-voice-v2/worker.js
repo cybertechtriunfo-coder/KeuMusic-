@@ -12,6 +12,8 @@
  * Never put ELEVENLABS_API_KEY in the Android app or this repository.
  */
 
+const OFFICIAL_VOICE_ID = "sexRxKxholSce3sSnQb";
+
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -44,7 +46,7 @@ function getSpeechConfig(env) {
     apiKey,
     voiceId,
     apiKeyValid: isSafeHeaderValue(apiKey),
-    voiceIdValid: /^[A-Za-z0-9_-]{1,80}$/.test(voiceId),
+    voiceIdValid: voiceId === OFFICIAL_VOICE_ID,
   };
 }
 
