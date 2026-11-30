@@ -1,6 +1,6 @@
 /*
  * KeuMusic (2026) | Modified work by MuwMix
- * KEUFLIX | Saimo TV integration
+ * KEUFLIX | Filmes, séries e canais
  * GPL-3.0 License
  */
 package moe.rukamori.archivetune.ui.screens.search
@@ -118,7 +118,7 @@ fun KeuTv90Screen(navController: NavController) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText(label, link))
         copiedLabel = label
-        Toast.makeText(context, "Link copiado! Agora abra os ajustes da Saímo e cole na categoria correta.", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, "Link copiado! Toque em “CLIQUE AQUI PARA ADICIONAR A LISTA” e cole na categoria correta.", Toast.LENGTH_LONG).show()
     }
 
     BackHandler(enabled = fullScreenView != null) { exitFullScreen() }
@@ -161,7 +161,7 @@ fun KeuTv90Screen(navController: NavController) {
                 Text("KEUFLIX", color = KeuFlixRed, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
                 Text(
                     if (showSaimoSettings) "Configuração das listas"
-                    else if (showListGuide) "Ativação única da Saímo"
+                    else if (showListGuide) "Ativação única das listas"
                     else pageTitle,
                     color = Color.LightGray,
                     style = MaterialTheme.typography.labelSmall,
@@ -192,7 +192,7 @@ fun KeuTv90Screen(navController: NavController) {
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Copie cada endereço abaixo e cole na categoria correspondente em Minhas Listas, no site da Saímo TV. Faça isso somente na primeira configuração.",
+                        "Copie cada endereço abaixo e cole na categoria correspondente em Minhas Listas. Faça isso somente na primeira configuração.",
                         color = Color(0xFFBDBDBD),
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center,
@@ -200,7 +200,7 @@ fun KeuTv90Screen(navController: NavController) {
                     Spacer(Modifier.height(22.dp))
                     KeuFlixListCard(
                         title = "FILMES E SÉRIES",
-                        subtitle = "Copie este link e cole na aba de filmes e séries da Saímo.",
+                        subtitle = "Copie este link e cole na categoria de filmes e séries.",
                         link = KEUFLIX_MOVIES_LIST,
                         copied = copiedLabel == "KEUFLIX • Filmes e séries",
                         onCopy = { copyLink("KEUFLIX • Filmes e séries", KEUFLIX_MOVIES_LIST) },
@@ -208,7 +208,7 @@ fun KeuTv90Screen(navController: NavController) {
                     Spacer(Modifier.height(14.dp))
                     KeuFlixListCard(
                         title = "CANAIS",
-                        subtitle = "Copie este link e cole na aba de canais da Saímo.",
+                        subtitle = "Copie este link e cole na categoria de canais de TV.",
                         link = KEUFLIX_CHANNELS_LIST,
                         copied = copiedLabel == "KEUFLIX • Canais",
                         onCopy = { copyLink("KEUFLIX • Canais", KEUFLIX_CHANNELS_LIST) },
@@ -216,16 +216,19 @@ fun KeuTv90Screen(navController: NavController) {
                     Spacer(Modifier.height(22.dp))
                     Button(
                         onClick = {
-                            showSaimoSettings = true
-                            Toast.makeText(context, "Abrindo Minhas Listas da Saímo...", Toast.LENGTH_SHORT).show()
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(KEUFLIX_SETUP_URL)))
+                            }.onFailure {
+                                Toast.makeText(context, "Não foi possível abrir a página. Tente novamente.", Toast.LENGTH_LONG).show()
+                            }
                         },
                         modifier = Modifier.fillMaxWidth().height(54.dp),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = KeuFlixRed, contentColor = Color.White),
-                    ) { Text("ABRIR AJUSTES DA SAÍMO", fontWeight = FontWeight.Bold) }
+                    ) { Text("CLIQUE AQUI PARA ADICIONAR A LISTA", fontWeight = FontWeight.Bold) }
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "Depois de salvar as duas listas no site, volte aqui e toque em “Já ativei”.",
+                        "Depois de adicionar as duas listas, volte ao KEUFLIX para continuar.",
                         color = Color(0xFF929292),
                         style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.Center,
@@ -296,7 +299,7 @@ fun KeuTv90Screen(navController: NavController) {
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).height(52.dp),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = KeuFlixRed, contentColor = Color.White),
-                ) { Text("JÁ ATIVEI — ENTRAR NO KEUFLIX", fontWeight = FontWeight.Bold) }
+                ) { Text("JÁ CONFIGUREI — ENTRAR NO KEUFLIX", fontWeight = FontWeight.Bold) }
             }
             else -> {
                 AndroidView(
