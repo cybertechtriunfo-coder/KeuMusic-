@@ -6,12 +6,12 @@
 package moe.rukamori.archivetune.ui.screens.search
 
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.ContextWrapper
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
@@ -20,6 +20,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,12 +51,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.weight
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -64,6 +67,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation.NavController
+import moe.rukamori.archivetune.R
 
 private const val KEUFLIX_HOME_URL = "https://saimo-tv.com.br/"
 private const val KEUFLIX_SETUP_URL = "https://saimo-tv.com.br/ajustes#minhas-listas"
@@ -75,17 +79,19 @@ private val KeuFlixRed = Color(0xFFE50914)
 private val KeuFlixBlack = Color(0xFF080808)
 private val KeuFlixPanel = Color(0xFF191919)
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
-
 @Composable
 fun KeuTv90Screen(navController: NavController) {
     val context = LocalContext.current
     val prefs = remember(context) {
         context.getSharedPreferences(KEUFLIX_PREFS, Context.MODE_PRIVATE)
+    }
+    val keuFlixLogo = remember(context) {
+        runCatching {
+            val encoded = context.resources.openRawResource(R.raw.keuflix_logo_base64)
+                .bufferedReader().use { it.readText() }
+            val bytes = Base64.decode(encoded, Base64.DEFAULT)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+        }.getOrNull()
     }
     var setupComplete by rememberSaveable {
         mutableStateOf(prefs.getBoolean("setup_complete", false))
@@ -143,6 +149,9 @@ fun KeuTv90Screen(navController: NavController) {
                     }
                 },
             ) { Text("Voltar") }
+            if (keuFlixLogo != null) {
+                Image(bitmap = keuFlixLogo, contentDescription = "Logo KEUFLIX", modifier = Modifier.size(48.dp))
+            }
             Column(Modifier.weight(1f)) {
                 Text("KEUFLIX", color = KeuFlixRed, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
                 Text(
@@ -165,6 +174,10 @@ fun KeuTv90Screen(navController: NavController) {
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    if (keuFlixLogo != null) {
+                        Image(bitmap = keuFlixLogo, contentDescription = "Logo KEUFLIX", modifier = Modifier.size(132.dp))
+                        Spacer(Modifier.height(8.dp))
+                    }
                     Text(
                         "Sua central de entretenimento",
                         color = Color.White,
@@ -218,7 +231,7 @@ fun KeuTv90Screen(navController: NavController) {
             }
             showSaimoSettings -> {
                 AndroidView(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
                     factory = {
                         WebView(context).apply {
                             settings.javaScriptEnabled = true
