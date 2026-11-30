@@ -23,6 +23,7 @@ import org.json.JSONObject
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -151,7 +152,9 @@ class KeuOfflineTtsEngine(private val context: Context) {
                 error("O sintetizador não gerou áudio para a resposta.")
             }
         } catch (error: Throwable) {
+            if (error is CancellationException) throw error
             main.post { onError(error.message ?: "Falha ao sintetizar a voz.") }
+            throw error
         } finally {
             if (currentTrack === track) currentTrack = null
             runCatching {
