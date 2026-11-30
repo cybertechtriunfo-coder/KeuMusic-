@@ -297,7 +297,6 @@ fun KeuMusicAiConversation(
             // locally, then the official KeuMusic welcome voice begins.
             voiceStatus = "Inicializando o holograma KeuMusic..."
             KeuHologramStartupSound.play(context)
-            pendingSpeechUseSystemTts = false
             pendingSpeech = welcome
             voiceStatus = "Holograma pronto • iniciando as boas-vindas do Keu."
         }
