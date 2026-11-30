@@ -185,7 +185,7 @@ fun SearchScreen(
                                 key = "search_keuflix_shortcut",
                                 contentType = "keuflix_shortcut",
                             ) {
-                                KeuTv90Shortcut(
+                                KeuFlixShortcut(
                                     onClick = { navController.navigate("keutv90") },
                                     modifier = Modifier.animateItem(),
                                 )
