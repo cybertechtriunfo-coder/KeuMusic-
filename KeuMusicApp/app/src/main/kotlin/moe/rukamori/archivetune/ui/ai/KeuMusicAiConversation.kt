@@ -8,10 +8,6 @@ import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.os.Handler
-import android.os.Looper
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -50,7 +46,6 @@ import java.text.Normalizer
 import java.util.Locale
 import moe.rukamori.archivetune.ai.KeuMusicAiBrain
 import moe.rukamori.archivetune.ui.ai.engine.KeuMusicAiVoiceService
-import moe.rukamori.archivetune.ui.ai.engine.KeuOfflineTtsEngine
 import moe.rukamori.archivetune.ui.ai.engine.KeuElevenLabsTtsEngine
 
 private data class KeuMusicAiLine(val author: String, val message: String)
@@ -83,10 +78,6 @@ fun KeuMusicAiConversation(
     val latestVoiceMuted by rememberUpdatedState(voiceMuted)
     var input by rememberSaveable { mutableStateOf("") }
     var voiceReady by remember { mutableStateOf(false) }
-    var systemTts by remember { mutableStateOf<TextToSpeech?>(null) }
-    var systemTtsReady by remember { mutableStateOf(false) }
-    var systemTtsInitFinished by remember { mutableStateOf(false) }
-    var pendingSpeechUseSystemTts by remember { mutableStateOf(false) }
     var voiceStatus by remember { mutableStateOf("Preparando a voz masculina do Keu...") }
     var pendingSpeech by remember { mutableStateOf<String?>(null) }
     var permissionGranted by remember {
@@ -105,7 +96,6 @@ fun KeuMusicAiConversation(
     var lastHandledTranscript by remember { mutableStateOf("") }
     var lastHandledTranscriptAt by remember { mutableStateOf(0L) }
     val cloudTtsEngine = remember(context) { KeuElevenLabsTtsEngine(context) }
-    val offlineTtsEngine = remember(context) { KeuOfflineTtsEngine(context) }
 
     fun setVoiceOutputActive(active: Boolean) {
         context.getSharedPreferences("keumusic_ai_runtime", android.content.Context.MODE_PRIVATE)
@@ -128,91 +118,7 @@ fun KeuMusicAiConversation(
         )
     }
 
-    // Android TTS is permitted only when a masculine pt-BR voice is positively
-    // identified. Otherwise the greeting waits for the dedicated Piper Cadu voice;
-    // never silently speak with an unclassified (possibly feminine) system voice.
-    DisposableEffect(context) {
-        val mainHandler = Handler(Looper.getMainLooper())
-        val fallback = TextToSpeech(context) { result ->
-            if (result == TextToSpeech.SUCCESS) {
-                mainHandler.post {
-                    val fallbackVoice = systemTts
-                    if (fallbackVoice == null) {
-                        systemTtsReady = false
-                        systemTtsInitFinished = true
-                        voiceStatus = "A voz de segurança do Android ainda não ficou disponível."
-                        return@post
-                    }
-                    val languageResult = fallbackVoice.setLanguage(Locale("pt", "BR"))
-                    val ptBrVoices = fallbackVoice.voices.orEmpty().filter {
-                        it.locale.language.equals("pt", ignoreCase = true) &&
-                            it.locale.country.equals("BR", ignoreCase = true)
-                    }
-                    // Prefer explicit male metadata and known masculine voice identifiers.
-                    // Never select an arbitrary pt-BR voice just because it is available.
-                    val maleVoice = ptBrVoices
-                        .filter { voice ->
-                            val descriptor = (voice.name + " " + voice.features.orEmpty().joinToString(" "))
-                                .lowercase(Locale.ROOT)
-                            listOf(
-                                "male", "mascul", "ricardo", "joao", "joão", "eduardo",
-                                "daniel", "antonio", "antônio", "felipe", "bruno",
-                                "lucas", "gustavo", "cadu", "faber"
-                            ).any(descriptor::contains)
-                        }
-                        .maxByOrNull { voice ->
-                            var score = voice.quality
-                            val descriptor = voice.name.lowercase(Locale.ROOT)
-                            if (descriptor.contains("male") || descriptor.contains("mascul")) score += 100
-                            if (voice.features.orEmpty().contains("network")) score += 10
-                            score
-                        }
-                    // Prefer an explicitly male pt-BR voice, but do not block the
-                    // assistant when Android exposes no gender metadata. In that case,
-                    // keep the engine's accepted pt-BR default voice as a startup fallback;
-                    // Piper Cadu remains the preferred male voice when its model is ready.
-                    val startupVoice = maleVoice
-                    if (languageResult != TextToSpeech.LANG_MISSING_DATA &&
-                        languageResult != TextToSpeech.LANG_NOT_SUPPORTED
-                    ) {
-                        if (startupVoice != null) fallbackVoice.voice = startupVoice
-                        fallbackVoice.setPitch(if (maleVoice != null) 0.90f else 0.86f)
-                        fallbackVoice.setSpeechRate(0.94f)
-                        // Only mark Android TTS usable when a male Brazilian voice
-                        // was positively identified. Never silently fall back to a default
-                        // voice, which may be feminine on the user's device.
-                        systemTtsReady = maleVoice != null
-                        systemTtsInitFinished = true
-                        if (!voiceReady) {
-                            voiceStatus = if (maleVoice != null) {
-                                "Voz masculina pt-BR do Android pronta • alternativa de segurança."
-                            } else {
-                                "Não encontrei voz masculina pt-BR no Android. A voz neural masculina do Keu será usada quando estiver pronta."
-                            }
-                        }
-                    } else {
-                        systemTtsReady = false
-                        systemTtsInitFinished = true
-                        if (!voiceReady) {
-                            voiceStatus = "Não encontrei uma voz masculina pt-BR instalada. Vou usar a voz neural Cadu do Keu assim que ela terminar de ser preparada."
-                        }
-                    }
-                }
-            } else {
-                systemTtsReady = false
-                systemTtsInitFinished = true
-                voiceStatus = "O mecanismo de voz do Android não iniciou."
-            }
-        }
-        systemTts = fallback
-        onDispose {
-            fallback.stop()
-            fallback.shutdown()
-            systemTts = null
-            systemTtsReady = false
-        }
-    }
-    val conversation = remember {
+        val conversation = remember {
         val restored = if (memoryEnabled) KeuConversationMemory.load(context) else emptyList()
         mutableStateListOf<KeuMusicAiLine>().apply {
             if (restored.isEmpty()) add(KeuMusicAiLine("KeuMusic", "Olá! Eu sou o KeuMusic AI. Quando você me chamar, vou responder por voz."))
@@ -276,12 +182,9 @@ fun KeuMusicAiConversation(
         if (voiceMuted) {
             // Double-tap is a hard mute: cancel pending and active speech on every engine.
             pendingSpeech = null
-            pendingSpeechUseSystemTts = false
             speechJob?.cancel()
             speechJob = null
             cloudTtsEngine.stop()
-            systemTts?.stop()
-            offlineTtsEngine.stop()
             setVoiceOutputActive(false)
             onSpeakingChanged(false)
         }
@@ -316,43 +219,6 @@ fun KeuMusicAiConversation(
             .replace("[^a-z0-9 ]".toRegex(), " ")
             .replace("\\s+".toRegex(), " ")
             .trim()
-
-    fun playSystemAnswer(answer: String) {
-        if (latestVoiceMuted) return
-        val engine = systemTts
-        if (engine == null || !systemTtsReady) {
-            setVoiceOutputActive(false)
-            onSpeakingChanged(false)
-            voiceStatus = "Não há voz masculina pt-BR disponível. Instale uma voz masculina brasileira no mecanismo de voz do Android."
-            return
-        }
-        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {
-                setVoiceOutputActive(true)
-                onSpeakingChanged(true)
-            }
-            override fun onDone(utteranceId: String?) {
-                setVoiceOutputActive(false)
-                onSpeakingChanged(false)
-            }
-            override fun onError(utteranceId: String?) {
-                setVoiceOutputActive(false)
-                onSpeakingChanged(false)
-                voiceStatus = "O mecanismo de voz do Android não conseguiu falar."
-            }
-        })
-        val result = engine.speak(
-            answer,
-            TextToSpeech.QUEUE_FLUSH,
-            null,
-            "keu-${System.currentTimeMillis()}",
-        )
-        if (result == TextToSpeech.ERROR) {
-            setVoiceOutputActive(false)
-            onSpeakingChanged(false)
-            voiceStatus = "Falha ao iniciar a voz do Android."
-        }
-    }
 
     fun playAnswer(answer: String) {
         if (latestVoiceMuted) return
@@ -408,7 +274,7 @@ fun KeuMusicAiConversation(
         addConversationLine("KeuMusic", answer)
         if (latestVoiceMuted) {
             voiceStatus = "Voz silenciada no holograma. Toque duas vezes no rosto para reativar."
-        } else if (voiceReady || systemTtsReady) {
+        } else if (voiceReady) {
             playAnswer(answer)
         } else {
             pendingSpeech = answer
@@ -758,33 +624,21 @@ fun KeuMusicAiConversation(
     val latestStatusHandler by rememberUpdatedState<(String) -> Unit> { onStatusChanged(it) }
     LaunchedEffect(voiceStatus) { latestStatusHandler(voiceStatus) }
 
-    LaunchedEffect(voiceReady, systemTtsReady, systemTtsInitFinished, pendingSpeech, pendingSpeechUseSystemTts, voiceMuted) {
+    LaunchedEffect(voiceReady, pendingSpeech, voiceMuted) {
         if (voiceMuted) {
             pendingSpeech = null
-            pendingSpeechUseSystemTts = false
             return@LaunchedEffect
         }
         val queued = pendingSpeech
-        val canSpeakQueued = if (pendingSpeechUseSystemTts) {
-            systemTtsReady || (systemTtsInitFinished && voiceReady)
-        } else {
-            voiceReady || systemTtsReady
-        }
-        if (queued != null && canSpeakQueued) {
+        if (queued != null && voiceReady) {
             pendingSpeech = null
-            if (pendingSpeechUseSystemTts && systemTtsReady) {
-                playSystemAnswer(queued)
-            } else {
-                playAnswer(queued)
-            }
-            pendingSpeechUseSystemTts = false
+            playAnswer(queued)
         }
     }
 
-    DisposableEffect(cloudTtsEngine, offlineTtsEngine) {
+    DisposableEffect(cloudTtsEngine) {
         onDispose {
             cloudTtsEngine.stop()
-            offlineTtsEngine.release()
             onSpeakingChanged(false)
         }
     }
