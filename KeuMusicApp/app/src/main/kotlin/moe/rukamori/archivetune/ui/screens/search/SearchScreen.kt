@@ -39,7 +39,7 @@ import moe.rukamori.archivetune.ui.screens.search.SearchDiscoveryTab
 import moe.rukamori.archivetune.ui.screens.search.SearchDiscoveryViewModel
 import moe.rukamori.archivetune.ui.screens.radio.RadioTopShortcut
 import moe.rukamori.archivetune.ui.screens.radio.KeuTubShortcut
-import moe.rukamori.archivetune.ui.screens.radio.KeuTv90Shortcut
+import moe.rukamori.archivetune.ui.screens.radio.KeuFlixShortcut
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -182,8 +182,8 @@ fun SearchScreen(
                                 )
                             }
                             item(
-                                key = "search_keutv90_shortcut",
-                                contentType = "keutv90_shortcut",
+                                key = "search_keuflix_shortcut",
+                                contentType = "keuflix_shortcut",
                             ) {
                                 KeuTv90Shortcut(
                                     onClick = { navController.navigate("keutv90") },
