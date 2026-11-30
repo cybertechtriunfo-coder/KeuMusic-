@@ -47,6 +47,7 @@ import java.text.Normalizer
 import java.util.Locale
 import moe.rukamori.archivetune.ai.KeuMusicAiBrain
 import moe.rukamori.archivetune.ui.ai.engine.KeuOfflineSpeechEngine
+import moe.rukamori.archivetune.ui.ai.engine.KeuOfflineTtsEngine
 import moe.rukamori.archivetune.ui.ai.engine.KeuElevenLabsTtsEngine
 
 private data class KeuMusicAiLine(val author: String, val message: String)
@@ -100,6 +101,7 @@ fun KeuMusicAiConversation(
     var lastHandledTranscriptAt by remember { mutableStateOf(0L) }
     val voiceEngine = remember(context) { KeuOfflineSpeechEngine(context) }
     val cloudTtsEngine = remember(context) { KeuElevenLabsTtsEngine(context) }
+    val offlineTtsEngine = remember(context) { KeuOfflineTtsEngine(context) }
 
     // Android TTS is permitted only when a masculine pt-BR voice is positively
     // identified. Otherwise the greeting waits for the dedicated Piper Cadu voice;
@@ -249,6 +251,7 @@ fun KeuMusicAiConversation(
         if (voiceMuted) {
             speechJob?.cancel()
             cloudTtsEngine.stop()
+            offlineTtsEngine.stop()
             voiceEngine.setOutputActive(false)
             onSpeakingChanged(false)
         }
@@ -335,6 +338,7 @@ fun KeuMusicAiConversation(
                 onSpeakingChanged(false)
             }
             cloudTtsEngine.stop()
+            offlineTtsEngine.stop()
             // Suppress microphone capture during ElevenLabs synthesis as well as playback;
             // otherwise the recognizer can mistake the assistant's own voice for a new command.
             voiceEngine.setOutputActive(true)
@@ -351,10 +355,30 @@ fun KeuMusicAiConversation(
                 onDone()
                 throw cancelled
             } catch (error: Exception) {
-                onDone()
-                val detail = error.message.orEmpty().take(110)
-                voiceStatus = "Falha na voz oficial: ${detail.ifBlank { "serviço indisponível" }}"
-                onAssistantMessageChanged("Não consegui reproduzir minha voz agora. A resposta ficou registrada na conversa.")
+                val cloudDetail = error.message.orEmpty().take(110)
+                voiceStatus = "ElevenLabs indisponível (${cloudDetail.ifBlank { "sem resposta" }}). Ativando voz offline..."
+                try {
+                    // Piper Cadu is bundled in the APK: fallback does not require a
+                    // network connection or a second provider and preserves the male pt-BR identity.
+                    offlineTtsEngine.initialize { status -> voiceStatus = status }
+                    offlineTtsEngine.speak(
+                        text = answer,
+                        onStart = onStart,
+                        onDone = {
+                            onDone()
+                            voiceStatus = "Keu falou • voz masculina offline pt-BR (Piper Cadu)"
+                        },
+                        onError = { detail -> voiceStatus = "Falha na voz offline: ${detail.take(110)}" },
+                    )
+                } catch (cancelled: CancellationException) {
+                    onDone()
+                    throw cancelled
+                } catch (fallbackError: Exception) {
+                    onDone()
+                    val offlineDetail = fallbackError.message.orEmpty().take(100)
+                    voiceStatus = "Falha nas vozes online e offline: ${offlineDetail.ifBlank { "não foi possível gerar áudio" }}"
+                    onAssistantMessageChanged("Não consegui reproduzir minha voz agora. A resposta ficou registrada na conversa.")
+                }
             }
         }
     }
@@ -703,6 +727,10 @@ fun KeuMusicAiConversation(
             cloudTtsEngine.stop()
             onSpeakingChanged(false)
         }
+    }
+
+    DisposableEffect(offlineTtsEngine) {
+        onDispose { offlineTtsEngine.release() }
     }
 
     DisposableEffect(voiceEngine) {
