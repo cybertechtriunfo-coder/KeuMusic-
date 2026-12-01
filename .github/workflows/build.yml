@@ -6,6 +6,7 @@ on:
     branches:
       - keumusic-audio-engine
       - rebuild/keumusic-ia-clean-20261130
+      - rebuild/keumusic-ia-jarvis-adaptation
 
 jobs:
   build:
