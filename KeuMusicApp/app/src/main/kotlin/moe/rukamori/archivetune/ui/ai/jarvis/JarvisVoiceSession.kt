@@ -40,11 +40,13 @@ class JarvisVoiceSession(
 
     private var lastAssistantText = ""
     private var assistantStartedAt = Long.MIN_VALUE
+    private var assistantFinishedAt = Long.MIN_VALUE
     private var modeBeforeGuard = JarvisVoiceMode.WAKE
 
     fun onTranscript(rawText: String, nowMs: Long): JarvisVoiceEvent {
         val text = normalize(rawText)
         if (text.isBlank() || mode == JarvisVoiceMode.DEAF) return JarvisVoiceEvent.Ignored
+        if (mode == JarvisVoiceMode.COMMAND && isAssistantEcho(text, nowMs)) return JarvisVoiceEvent.Ignored
 
         if (mode == JarvisVoiceMode.GUARD) {
             if (isAssistantEcho(text, nowMs)) return JarvisVoiceEvent.Ignored
@@ -76,13 +78,13 @@ class JarvisVoiceSession(
         if (mode != JarvisVoiceMode.GUARD) modeBeforeGuard = mode
         lastAssistantText = normalize(text)
         assistantStartedAt = nowMs
+        assistantFinishedAt = Long.MIN_VALUE
         mode = JarvisVoiceMode.GUARD
     }
 
     /** Return to wake-word standby only after the output has actually finished. */
-    fun onAssistantFinished() {
-        lastAssistantText = ""
-        assistantStartedAt = Long.MIN_VALUE
+    fun onAssistantFinished(nowMs: Long = System.nanoTime() / 1_000_000L) {
+        assistantFinishedAt = nowMs
         if (mode != JarvisVoiceMode.DEAF) mode = modeBeforeGuard
     }
 
@@ -91,8 +93,6 @@ class JarvisVoiceSession(
         if (mode != JarvisVoiceMode.GUARD) return JarvisVoiceEvent.Ignored
         mode = JarvisVoiceMode.COMMAND
         modeBeforeGuard = JarvisVoiceMode.WAKE
-        lastAssistantText = ""
-        assistantStartedAt = Long.MIN_VALUE
         return JarvisVoiceEvent.Interrupt("")
     }
 
@@ -111,11 +111,13 @@ class JarvisVoiceSession(
         modeBeforeGuard = JarvisVoiceMode.WAKE
         lastAssistantText = ""
         assistantStartedAt = Long.MIN_VALUE
+        assistantFinishedAt = Long.MIN_VALUE
     }
 
     private fun isAssistantEcho(text: String, nowMs: Long): Boolean {
         if (lastAssistantText.isBlank() || assistantStartedAt == Long.MIN_VALUE) return false
-        if (nowMs - assistantStartedAt !in 0..echoWindowMs) return false
+        val assistantStillSpeaking = assistantFinishedAt == Long.MIN_VALUE
+        if (!assistantStillSpeaking && nowMs - assistantFinishedAt !in 0..echoWindowMs) return false
         return text == lastAssistantText ||
             lastAssistantText.contains(text) ||
             text.contains(lastAssistantText)
