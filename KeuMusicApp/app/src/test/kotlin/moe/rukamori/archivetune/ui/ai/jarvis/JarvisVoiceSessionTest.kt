@@ -32,6 +32,19 @@ class JarvisVoiceSessionTest {
     }
 
     @Test
+    fun completedCommandReturnsToWakeStandbyAfterAssistantFinishes() {
+        val session = JarvisVoiceSession()
+        session.onTranscript("Keu", 100)
+        session.onAssistantStarted("Estou ouvindo", 150)
+        session.onAssistantFinished()
+        assertEquals(JarvisVoiceMode.COMMAND, session.mode)
+        session.onTranscript("próxima música", 200)
+        session.onAssistantStarted("Próxima música", 250)
+        session.onAssistantFinished()
+        assertEquals(JarvisVoiceMode.WAKE, session.mode)
+    }
+
+    @Test
     fun assistantEchoIsIgnoredDuringGuardWindow() {
         val session = JarvisVoiceSession()
         session.onAssistantStarted("Olá, senhor. Estou ouvindo.", 1_000)
