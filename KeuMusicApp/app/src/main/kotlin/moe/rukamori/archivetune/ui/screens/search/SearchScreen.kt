@@ -39,7 +39,6 @@ import moe.rukamori.archivetune.ui.screens.search.SearchDiscoveryTab
 import moe.rukamori.archivetune.ui.screens.search.SearchDiscoveryViewModel
 import moe.rukamori.archivetune.ui.screens.radio.RadioTopShortcut
 import moe.rukamori.archivetune.ui.screens.radio.KeuTubShortcut
-import moe.rukamori.archivetune.ui.screens.radio.KeuFlixShortcut
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -181,16 +180,6 @@ fun SearchScreen(
                                     modifier = Modifier.animateItem(),
                                 )
                             }
-                            item(
-                                key = "search_keuflix_shortcut",
-                                contentType = "keuflix_shortcut",
-                            ) {
-                                KeuFlixShortcut(
-                                    onClick = { navController.navigate("keutv90") },
-                                    modifier = Modifier.animateItem(),
-                                )
-                            }
-
                             // MSN KeuMusic temporarily hidden to isolate the Search screen startup issue.
                             item(
                                 key = "search_explore_moods_title",
