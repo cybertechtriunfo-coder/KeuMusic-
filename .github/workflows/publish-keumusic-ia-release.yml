@@ -1,0 +1,76 @@
+name: Publish KeuMusic IA Release
+
+on:
+  push:
+    tags:
+      - "keumusic-ia-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@v4
+
+      - name: Require stable Android signing key
+        working-directory: KeuMusicApp
+        env:
+          ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          ALIAS: ${{ secrets.ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          test -n "$ANDROID_RELEASE_KEYSTORE_BASE64" || { echo "Missing ANDROID_RELEASE_KEYSTORE_BASE64 secret"; exit 1; }
+          test -n "$STORE_PASSWORD" || { echo "Missing STORE_PASSWORD secret"; exit 1; }
+          test -n "$ALIAS" || { echo "Missing ALIAS secret"; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "Missing KEY_PASSWORD secret"; exit 1; }
+          mkdir -p app/keystore
+          printf '%s' "$ANDROID_RELEASE_KEYSTORE_BASE64" | base64 --decode > app/keystore/release.keystore
+          test -s app/keystore/release.keystore
+
+      - name: Configure Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Configure Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+
+      - name: Install Android build dependencies
+        run: |
+          sdkmanager "platforms;android-37.0" "cmake;3.22.1"
+          ln -sfn android-37.0 "$ANDROID_HOME/platforms/android-37"
+
+      - name: Configure Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build signed KeuMusic IA ARM64 APK
+        working-directory: KeuMusicApp
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          ALIAS: ${{ secrets.ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          VERSION_NAME="${GITHUB_REF_NAME#keumusic-ia-v}"
+          VERSION_CODE="$((1000 + GITHUB_RUN_NUMBER))"
+          [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || { echo "Invalid release tag version: $VERSION_NAME"; exit 1; }
+          ./gradlew --no-daemon :app:assembleGmsMobileArm64Release -PappVersionName="$VERSION_NAME" -PappVersionCode="$VERSION_CODE"
+          APK="$(find app/build/outputs/apk/gmsMobileArm64/release -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$APK" || { echo "Release APK not found"; exit 1; }
+          cp "$APK" "$RUNNER_TEMP/app-gms-mobile-arm64-release.apk"
+          echo "RELEASE_VERSION=$VERSION_NAME" >> "$GITHUB_ENV"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "$RUNNER_TEMP/app-gms-mobile-arm64-release.apk#KeuMusic IA ARM64" \
+            --title "KeuMusic IA $RELEASE_VERSION" \
+            --generate-notes
