@@ -7,7 +7,11 @@
 
 package moe.rukamori.archivetune.ui.screens.video
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.net.Uri
+import android.view.View
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,17 +22,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +43,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.media3.common.MediaItem
@@ -67,6 +77,28 @@ fun YouTubeVideoScreen(
     var status by remember(validId) { mutableStateOf("Preparando vídeo...") }
     var isLoading by remember(validId) { mutableStateOf(true) }
     var retryCount by remember(validId) { mutableIntStateOf(0) }
+    var isFullscreen by rememberSaveable(validId) { mutableStateOf(false) }
+    val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+
+    DisposableEffect(isFullscreen, activity) {
+        val window = activity?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        if (isFullscreen) {
+            controller?.systemBarsBehavior =
+                androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller?.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller?.systemBarsBehavior =
+                androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose {
+            controller?.systemBarsBehavior =
+                androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
 
     LaunchedEffect(validId, retryCount) {
         playerState = null
@@ -156,19 +188,45 @@ fun YouTubeVideoScreen(
                         player = activePlayer
                     }
                 },
-                update = { it.player = activePlayer },
+                update = { view ->
+                    view.player = activePlayer
+                    view.setControllerVisibilityListener { visibility ->
+                        if (isFullscreen) {
+                            val controller = activity?.window?.let {
+                                WindowCompat.getInsetsController(it, it.decorView)
+                            }
+                            if (visibility == View.VISIBLE) {
+                                controller?.show(WindowInsetsCompat.Type.systemBars())
+                            } else {
+                                controller?.hide(WindowInsetsCompat.Type.systemBars())
+                            }
+                        }
+                    }
+                    if (isFullscreen) view.hideController()
+                },
                 modifier = Modifier.fillMaxSize(),
             )
-            IconButton(
-                onClick = {
-                    playerViewModel.stopVideoPlayback()
-                    playerState = null
-                    status = "Vídeo encerrado."
-                },
-                modifier = Modifier.align(Alignment.TopEnd).padding(14.dp).size(42.dp)
-                    .background(Color(0xFF6C3BDB), CircleShape),
+            Row(
+                modifier = Modifier.align(Alignment.TopEnd).padding(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("✕", color = Color.White)
+                IconButton(
+                    onClick = { isFullscreen = !isFullscreen },
+                    modifier = Modifier.size(42.dp).background(Color(0xFF30343A), CircleShape),
+                ) {
+                    Text(if (isFullscreen) "⤡" else "⛶", color = Color.White)
+                }
+                IconButton(
+                    onClick = {
+                        isFullscreen = false
+                        playerViewModel.stopVideoPlayback()
+                        playerState = null
+                        status = "Vídeo encerrado."
+                    },
+                    modifier = Modifier.size(42.dp).background(Color(0xFF6C3BDB), CircleShape),
+                ) {
+                    Text("✕", color = Color.White)
+                }
             }
         } else {
             Column(
@@ -195,3 +253,11 @@ fun YouTubeVideoScreen(
         }
     }
 }
+
+
+private tailrec fun Context.findActivity(): Activity? =
+    when (this) {
+        is Activity -> this
+        is ContextWrapper -> baseContext.findActivity()
+        else -> null
+    }
