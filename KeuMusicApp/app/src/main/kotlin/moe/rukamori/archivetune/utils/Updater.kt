@@ -251,7 +251,14 @@ object Updater {
 
     internal fun findLatestRelease(releases: List<ReleaseInfo>): ReleaseInfo? {
         if (releases.isEmpty()) return null
-        val stableReleases = releases.filter { !it.prerelease }
+        // The isolated IA rebuild must never select an unrelated official release.
+        val scopedReleases =
+            if (BuildConfig.APPLICATION_ID.contains(".ia_rebuild")) {
+                releases.filter { it.tagName.startsWith("keumusic-ia-v", ignoreCase = true) }
+            } else {
+                releases
+            }
+        val stableReleases = scopedReleases.filter { !it.prerelease }
         val target = stableReleases.ifEmpty { return null }
         val parsed =
             target.mapNotNull { release ->
