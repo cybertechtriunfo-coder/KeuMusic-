@@ -342,7 +342,11 @@ fun KeuMusicAiConversation(
                 onSpeakingChanged(true)
             }
             val onDone = {
-                jarvisVoiceSession.onAssistantFinished()
+                // A user barge-in has already moved the session to COMMAND; do not
+                // overwrite that state when cancellation settles the old TTS job.
+                if (jarvisVoiceSession.mode != moe.rukamori.archivetune.ui.ai.jarvis.JarvisVoiceMode.COMMAND) {
+                    jarvisVoiceSession.onAssistantFinished()
+                }
                 voiceEngine.setOutputActive(false)
                 onSpeakingChanged(false)
             }
