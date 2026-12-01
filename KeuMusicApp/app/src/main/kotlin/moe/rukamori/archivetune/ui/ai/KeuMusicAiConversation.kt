@@ -49,6 +49,8 @@ import moe.rukamori.archivetune.ai.KeuMusicAiBrain
 import moe.rukamori.archivetune.ui.ai.engine.KeuOfflineSpeechEngine
 import moe.rukamori.archivetune.ui.ai.engine.KeuOfflineTtsEngine
 import moe.rukamori.archivetune.ui.ai.engine.KeuElevenLabsTtsEngine
+import moe.rukamori.archivetune.ui.ai.jarvis.JarvisVoiceEvent
+import moe.rukamori.archivetune.ui.ai.jarvis.JarvisVoiceSession
 
 private data class KeuMusicAiLine(val author: String, val message: String)
 
@@ -100,6 +102,7 @@ fun KeuMusicAiConversation(
     var lastHandledTranscript by remember { mutableStateOf("") }
     var lastHandledTranscriptAt by remember { mutableStateOf(0L) }
     val voiceEngine = remember(context) { KeuOfflineSpeechEngine(context) }
+    val jarvisVoiceSession = remember { JarvisVoiceSession() }
     val cloudTtsEngine = remember(context) { KeuElevenLabsTtsEngine(context) }
     val offlineTtsEngine = remember(context) { KeuOfflineTtsEngine(context) }
 
@@ -205,6 +208,7 @@ fun KeuMusicAiConversation(
 
     // Playback controls update the conversation bubble without speaking over music.
     fun showMusicAction(message: String) {
+        jarvisVoiceSession.resetToWake()
         onAssistantMessageChanged(message)
         addConversationLine("KeuMusic", message)
     }
@@ -297,14 +301,17 @@ fun KeuMusicAiConversation(
         }
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {
+                jarvisVoiceSession.onAssistantStarted(answer, android.os.SystemClock.elapsedRealtime())
                 voiceEngine.setOutputActive(true)
                 onSpeakingChanged(true)
             }
             override fun onDone(utteranceId: String?) {
+                jarvisVoiceSession.onAssistantFinished()
                 voiceEngine.setOutputActive(false)
                 onSpeakingChanged(false)
             }
             override fun onError(utteranceId: String?) {
+                jarvisVoiceSession.onAssistantFinished()
                 voiceEngine.setOutputActive(false)
                 onSpeakingChanged(false)
                 voiceStatus = "O mecanismo de voz do Android não conseguiu falar."
@@ -330,10 +337,12 @@ fun KeuMusicAiConversation(
             // The bundled Piper voice is reserved for offline accessibility tests,
             // never as an automatic substitute that changes Keu's identity.
             val onStart = {
+                jarvisVoiceSession.onAssistantStarted(answer, android.os.SystemClock.elapsedRealtime())
                 voiceEngine.setOutputActive(true)
                 onSpeakingChanged(true)
             }
             val onDone = {
+                jarvisVoiceSession.onAssistantFinished()
                 voiceEngine.setOutputActive(false)
                 onSpeakingChanged(false)
             }
@@ -611,7 +620,6 @@ fun KeuMusicAiConversation(
     fun handleTranscript(transcript: String) {
         if (transcript.isBlank()) return
         // Whisper can occasionally emit the same completed utterance twice.
-        // Ignore exact duplicates in a short window, without blocking a later repeat.
         val transcriptKey = normalized(transcript)
         val now = android.os.SystemClock.elapsedRealtime()
         if (transcriptKey.isNotBlank() && transcriptKey == lastHandledTranscript &&
@@ -619,8 +627,9 @@ fun KeuMusicAiConversation(
         ) return
         lastHandledTranscript = transcriptKey
         lastHandledTranscriptAt = now
-        addConversationLine("Você", transcript)
+
         if (onboardingNamePending) {
+            addConversationLine("Você", transcript)
             val candidate = transcript.trim()
                 .replace(Regex("(?i)^(meu nome é|me chamo|pode me chamar de|sou o|sou a)\\s+"), "")
                 .trim()
@@ -633,67 +642,45 @@ fun KeuMusicAiConversation(
                     normalizedCandidate.startsWith(it)
                 }
             onboardingNamePending = false
-            waitingForCommand = false
             if (looksLikeName) {
                 val spokenName = candidate.take(60)
                 KeuUserProfileMemory.saveName(context, spokenName)
                 profileName = spokenName
                 speak("Prazer em conhecer você, $spokenName! Agora estou pronto. Pode falar comigo naturalmente.")
             } else {
-                // Never swallow the user's first real question as their profile name.
                 processCommand(transcript)
             }
             return
         }
-        val text = normalized(transcript)
-        if (waitingForCommand) {
-            processCommand(transcript)
-            return
-        }
 
-        val wakePhrases = listOf(
-            "keu music", "keumusic", "queu music", "q music", "keu musick", "keu musiq",
-            "oi keumusic", "ola keumusic", "e ai keumusic", "bom dia keumusic",
-            "boa tarde keumusic", "boa noite keumusic", "tudo bem keumusic", "como vai keumusic",
-            "oi keu", "ola keu", "e ai keu", "bom dia keu", "boa tarde keu", "boa noite keu",
-            "tudo bem keu", "como vai keu", "fala keu", "ei keu", "alo keu",
-            "keu", "queu",
-        )
-        val wakePhrase = wakePhrases.firstOrNull(text::contains)
-        // Hands-free mode is explicitly enabled by the user, so accept ordinary speech too.
-        // The wake phrase remains optional; this avoids silently discarding natural questions.
-        if (wakePhrase == null) {
-            processCommand(transcript)
-            return
-        }
-
-        var remainder = text.replace(wakePhrase, " ").trim()
-        remainder = remainder.replace(
-            Regex("^(oi|ola|e ai|bom dia|boa tarde|boa noite|tudo bem)\\s*"),
-            "",
-        ).trim()
-        if (remainder.isNotBlank()) {
-            processCommand(remainder)
-        } else {
-            waitingForCommand = true
-            val name = KeuUserProfileMemory.loadName(context)
-            val greetings = if (name.isNotBlank()) {
-                listOf(
-                    "Oi, $name! Estou aqui. O que vamos ouvir?",
-                    "E aí, $name! Tudo tranquilo? Pode falar.",
-                    "Olá, $name! Estou ouvindo. O que você precisa?",
-                    "Opa, $name! Manda ver, estou aqui.",
-                )
-            } else {
-                listOf(
-                    "Oi! Estou aqui. O que vamos ouvir?",
-                    "E aí! Tudo tranquilo? Pode falar.",
-                    "Olá! Estou ouvindo. O que você precisa?",
-                    "Opa! Manda ver, estou aqui.",
-                    "Bom te ouvir! Qual é o pedido de hoje?",
-                )
+        when (val event = jarvisVoiceSession.onTranscript(transcript, now)) {
+            JarvisVoiceEvent.Ignored -> Unit
+            JarvisVoiceEvent.WakeAcknowledged -> {
+                waitingForCommand = true
+                val name = KeuUserProfileMemory.loadName(context)
+                val greeting = if (name.isNotBlank()) {
+                    "Pois não, $name. Estou ouvindo."
+                } else {
+                    "Estou ouvindo, senhor. O que deseja?"
+                }
+                addConversationLine("Você", transcript)
+                speak(greeting)
             }
-            speak(greetings.random())
+            is JarvisVoiceEvent.Command -> {
+                waitingForCommand = false
+                addConversationLine("Você", transcript)
+                processCommand(event.text)
+            }
+            is JarvisVoiceEvent.Interrupt -> {
+                waitingForCommand = false
+                addConversationLine("Você", transcript)
+                speechJob?.cancel()
+                cloudTtsEngine.stop()
+                offlineTtsEngine.stop()
+                voiceEngine.setOutputActive(false)
+                onSpeakingChanged(false)
+                processCommand(event.text.ifBlank { transcript })
+            }
         }
     }
 
