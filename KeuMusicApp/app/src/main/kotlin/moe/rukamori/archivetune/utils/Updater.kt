@@ -53,8 +53,8 @@ private data class ReleasesNetworkResult(
 object Updater {
     private val client = HttpClient()
     private const val ReleaseCacheCheckIntervalMs: Long = 6 * 60 * 60 * 1000L
-    private const val StableReleaseBaseUrl = "https://github.com/MuwMx/KeuMusic/releases"
-    private const val CanaryReleaseBaseUrl = "https://github.com/MuwMx/YumaCanary/releases"
+    private const val StableReleaseBaseUrl = "https://github.com/cybertechtriunfo-coder/KeuMusic-/releases"
+    private const val CanaryReleaseBaseUrl = "https://github.com/cybertechtriunfo-coder/KeuMusic-/releases"
     private val GitHubCanaryReleasesEtagKey = stringPreferencesKey("github_canary_releases_etag")
     private val GitHubCanaryReleasesJsonKey = stringPreferencesKey("github_canary_releases_json")
     private val GitHubCanaryReleasesLastCheckedAtKey = longPreferencesKey("github_canary_releases_last_checked_at")
@@ -400,7 +400,7 @@ object Updater {
         cachedEtag: String?,
         isCanary: Boolean = false,
     ): ReleasesNetworkResult {
-        val repo = if (isCanary) "MuwMx/YumaCanary" else "MuwMx/KeuMusic"
+        val repo = if (isCanary) "cybertechtriunfo-coder/KeuMusic-" else "cybertechtriunfo-coder/KeuMusic-"
         val response: HttpResponse =
             client.get("https://api.github.com/repos/$repo/releases?per_page=$perPage") {
                 headers {
@@ -608,9 +608,9 @@ object Updater {
     ): Result<List<GitCommit>> =
         runCatching {
             val url = if (branch.isNotBlank()) {
-                "https://api.github.com/repos/MuwMx/KeuMusic/commits?sha=$branch&per_page=$count"
+                "https://api.github.com/repos/cybertechtriunfo-coder/KeuMusic-/commits?sha=$branch&per_page=$count"
             } else {
-                "https://api.github.com/repos/MuwMx/KeuMusic/commits?per_page=$count"
+                "https://api.github.com/repos/cybertechtriunfo-coder/KeuMusic-/commits?per_page=$count"
             }
             val response = client.get(url) {
                 headers {
