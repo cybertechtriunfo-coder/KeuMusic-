@@ -60,10 +60,17 @@ jobs:
           VERSION_NAME="${GITHUB_REF_NAME#keumusic-ia-v}"
           VERSION_CODE="$((1000 + GITHUB_RUN_NUMBER))"
           [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || { echo "Invalid release tag version: $VERSION_NAME"; exit 1; }
-          ./gradlew --no-daemon :app:assembleGmsMobileArm64Release -PappVersionName="$VERSION_NAME" -PappVersionCode="$VERSION_CODE"
-          APK="$(find app/build/outputs/apk/gmsMobileArm64/release -maxdepth 1 -type f -name '*.apk' -print -quit)"
-          test -n "$APK" || { echo "Release APK not found"; exit 1; }
-          cp "$APK" "$RUNNER_TEMP/app-gms-mobile-arm64-release.apk"
+          ./gradlew --no-daemon \
+            :app:assembleGmsMobileArm64Release \
+            :app:assembleGmsMobileUniversalRelease \
+            -PappVersionName="$VERSION_NAME" \
+            -PappVersionCode="$VERSION_CODE"
+          APK_ARM64="$(find app/build/outputs/apk/gmsMobileArm64/release -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          APK_UNIVERSAL="$(find app/build/outputs/apk/gmsMobileUniversal/release -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$APK_ARM64" || { echo "ARM64 release APK not found"; exit 1; }
+          test -n "$APK_UNIVERSAL" || { echo "Universal release APK not found"; exit 1; }
+          cp "$APK_ARM64" "$RUNNER_TEMP/app-gms-mobile-arm64-release.apk"
+          cp "$APK_UNIVERSAL" "$RUNNER_TEMP/app-gms-mobile-universal-release.apk"
           echo "RELEASE_VERSION=$VERSION_NAME" >> "$GITHUB_ENV"
 
       - name: Publish GitHub Release
@@ -72,5 +79,6 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             "$RUNNER_TEMP/app-gms-mobile-arm64-release.apk#KeuMusic IA ARM64" \
+            "$RUNNER_TEMP/app-gms-mobile-universal-release.apk#KeuMusic IA Universal" \
             --title "KeuMusic IA $RELEASE_VERSION" \
             --generate-notes
