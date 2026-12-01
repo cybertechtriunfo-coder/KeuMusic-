@@ -119,7 +119,7 @@ fun SettingsScreen(
                         navController.navigate("settings/update")
                     } else {
                         val releaseUrl = Updater.getLatestDownloadUrl().ifBlank {
-                            "https://github.com/MuwMx/KeuMusic/releases/latest"
+                            "https://github.com/cybertechtriunfo-coder/KeuMusic-/releases/latest"
                         }
                         try {
                             uriHandler.openUri(releaseUrl)
