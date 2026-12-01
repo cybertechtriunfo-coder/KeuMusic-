@@ -46,10 +46,16 @@ class KeuOfflineSpeechEngine(private val context: Context) {
     @Volatile private var worker: Thread? = null
     @Volatile private var onStatus: (String) -> Unit = {}
     @Volatile private var onTranscript: (String) -> Unit = {}
+    @Volatile private var onSpeechStarted: () -> Unit = {}
 
-    fun start(status: (String) -> Unit, transcript: (String) -> Unit) {
+    fun start(
+        status: (String) -> Unit,
+        transcript: (String) -> Unit,
+        speechStarted: () -> Unit = {},
+    ) {
         onStatus = status
         onTranscript = transcript
+        onSpeechStarted = speechStarted
         if (released || running) return
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             postStatus("Permissão de microfone necessária.")
@@ -239,18 +245,13 @@ class KeuOfflineSpeechEngine(private val context: Context) {
             while (running && !released) {
                 val count = record.read(frame, 0, frame.size)
                 if (count <= 0) continue
-                if (outputActive) {
-                    preRoll.clear()
-                    utterance.clear()
-                    speaking = false
-                    silenceFrames = 0
-                    continue
-                }
+                val outputGuard = if (outputActive) 2.4f else 1f
                 val samples = FloatArray(count) { frame[it] / 32768.0f }
-                // Jarvis-style adaptive gain makes quiet speech easier to detect while limiting
-                // amplification of room noise. Keep the raw RMS for voice activity detection.
+                // JARVIS-style adaptive VAD stays live during playback. A raised threshold,
+                // Android echo cancellation and transcript echo rejection allow real barge-in
+                // without treating ordinary speaker leakage as a user command.
                 val rawRms = micGain.process(samples)
-                val voiceThreshold = maxOf(0.0015f, micGain.noiseFloor * 3.2f)
+                val voiceThreshold = maxOf(0.0015f, micGain.noiseFloor * 3.2f * outputGuard)
                 val voiced = rawRms > voiceThreshold
                 if (!speaking) {
                     preRoll.addLast(samples)
@@ -261,6 +262,9 @@ class KeuOfflineSpeechEngine(private val context: Context) {
                         silenceFrames = 0
                         preRoll.forEach { utterance.add(it) }
                         preRoll.clear()
+                        if (outputActive) main.post {
+                            if (running && outputActive && !released) onSpeechStarted()
+                        }
                     }
                 } else {
                     utterance.add(samples)
