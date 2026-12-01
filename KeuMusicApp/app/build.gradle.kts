@@ -46,6 +46,10 @@ val hasReleaseSigningConfig =
             releaseKeyPassword != null
 
 val isCanary = findProperty("canary")?.toString()?.toBoolean() == true
+val configuredAppVersionName =
+    providers.gradleProperty("appVersionName").orNull?.trim()?.takeIf { it.isNotEmpty() } ?: "1.0"
+val configuredAppVersionCode =
+    providers.gradleProperty("appVersionCode").orNull?.toIntOrNull() ?: 8
 
 android {
     namespace = "moe.rukamori.archivetune"
@@ -55,8 +59,8 @@ android {
     applicationId = "re.muwmix.yumaplayer"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.0"
+        versionCode = configuredAppVersionCode
+        versionName = configuredAppVersionName
 
         manifestPlaceholders["appName"] = "@string/app_name"
 
