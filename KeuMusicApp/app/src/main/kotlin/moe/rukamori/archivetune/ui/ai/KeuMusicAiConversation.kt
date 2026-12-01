@@ -278,10 +278,10 @@ fun KeuMusicAiConversation(
         }
     }
 
-    // The official ElevenLabs voice remains the preferred voice for longer answers.
+    // Instantiating the cloud client does not prove that the Worker or audio output works.
+    // voiceReady becomes true only after a real audio player reports playback start.
     LaunchedEffect(cloudTtsEngine) {
-        voiceReady = true
-        voiceStatus = "Voz oficial KeuMusic configurada • aguardando a primeira reprodução."
+        voiceStatus = "Voz oficial KeuMusic selecionada • verificarei a conexão na primeira fala."
     }
 
     fun normalized(value: String): String =
@@ -337,6 +337,8 @@ fun KeuMusicAiConversation(
             // The bundled Piper voice is reserved for offline accessibility tests,
             // never as an automatic substitute that changes Keu's identity.
             val onStart = {
+                // A successful onStart callback means synthesized audio reached playback.
+                voiceReady = true
                 jarvisVoiceSession.onAssistantStarted(answer, android.os.SystemClock.elapsedRealtime())
                 voiceEngine.setOutputActive(true)
                 onSpeakingChanged(true)
@@ -400,11 +402,10 @@ fun KeuMusicAiConversation(
         addConversationLine("KeuMusic", answer)
         if (voiceMuted) {
             voiceStatus = "Voz silenciada no holograma. Toque duas vezes no rosto para reativar."
-        } else if (voiceReady || systemTtsReady) {
-            playAnswer(answer)
         } else {
-            pendingSpeech = answer
-            voiceStatus = "Estou preparando minha voz. Já vou responder assim que estiver pronta."
+            // Do not wait for a readiness flag that can only be set by actual playback.
+            // Try the official voice now; playAnswer handles network failure and Piper fallback.
+            playAnswer(answer)
         }
     }
 
@@ -695,18 +696,14 @@ fun KeuMusicAiConversation(
     val latestStatusHandler by rememberUpdatedState<(String) -> Unit> { onStatusChanged(it) }
     LaunchedEffect(voiceStatus) { latestStatusHandler(voiceStatus) }
 
-    LaunchedEffect(voiceReady, systemTtsReady, systemTtsInitFinished, pendingSpeech, pendingSpeechUseSystemTts) {
+    LaunchedEffect(pendingSpeech, pendingSpeechUseSystemTts) {
         val queued = pendingSpeech
-        val canSpeakQueued = if (pendingSpeechUseSystemTts) {
-            systemTtsReady || (systemTtsInitFinished && voiceReady)
-        } else {
-            voiceReady || systemTtsReady
-        }
-        if (queued != null && canSpeakQueued) {
+        if (queued != null) {
             pendingSpeech = null
             if (pendingSpeechUseSystemTts && systemTtsReady) {
                 playSystemAnswer(queued)
             } else {
+                // Attempt synthesis immediately; readiness is learned from playback callbacks.
                 playAnswer(queued)
             }
             pendingSpeechUseSystemTts = false
@@ -731,11 +728,10 @@ fun KeuMusicAiConversation(
         }
     }
 
-    LaunchedEffect(handsFreeEnabled, permissionGranted, voiceReady, systemTtsReady, voiceEngine) {
-        // The Android pt-BR voice is a real startup fallback. Do not make listening
-        // depend on the optional Piper download: if Piper is delayed or unavailable,
-        // Keu must still hear the user and answer through Android TTS.
-        if (handsFreeEnabled && permissionGranted && (voiceReady || systemTtsReady)) {
+    LaunchedEffect(handsFreeEnabled, permissionGranted, voiceEngine) {
+        // Listening is independent from TTS availability. Keu must hear the user even
+        // when the cloud voice is offline and the local voice is still initializing.
+        if (handsFreeEnabled && permissionGranted) {
             voiceEngine.start(
                 status = { voiceStatus = it },
                 transcript = { latestTranscriptHandler(it) },
