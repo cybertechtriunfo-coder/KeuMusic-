@@ -11,7 +11,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.net.Uri
-import android.view.View
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -196,22 +195,8 @@ fun YouTubeVideoScreen(
                     } else {
                         AspectRatioFrameLayout.RESIZE_MODE_FIT
                     }
-                    val fullscreenVisibilityListener =
-                        PlayerView.ControllerVisibilityListener { visibility: Int ->
-                            if (isFullscreen) {
-                                val controller = activity?.window?.let {
-                                    WindowCompat.getInsetsController(it, it.decorView)
-                                }
-                                if (visibility == View.VISIBLE) {
-                                    controller?.show(WindowInsetsCompat.Type.systemBars())
-                                } else {
-                                    controller?.hide(WindowInsetsCompat.Type.systemBars())
-                                }
-                            }
-                        }
-                    view.setControllerVisibilityListener(
-                        fullscreenVisibilityListener as PlayerView.ControllerVisibilityListener?
-                    )
+                    // Immersive fullscreen is controlled by DisposableEffect above.
+                    // Showing player controls must never reveal Android status/navigation bars.
                     if (isFullscreen) view.hideController()
                 },
                 modifier = Modifier.fillMaxSize(),
