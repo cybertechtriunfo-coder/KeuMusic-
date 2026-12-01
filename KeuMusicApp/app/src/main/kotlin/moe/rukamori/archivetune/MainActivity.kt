@@ -140,7 +140,7 @@ class MainActivity : ComponentActivity() {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         setupMainActivity(
-            activity = this,
+            activity = this@MainActivity,
             splashScreen = splashScreen,
             isReady = { isReady },
             isOnboardingCompleted = { isOnboardingCompleted },
