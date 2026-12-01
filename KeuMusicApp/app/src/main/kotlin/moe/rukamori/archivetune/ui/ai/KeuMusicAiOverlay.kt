@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -465,16 +466,22 @@ private fun HologramFace(
     touchReaction: Int,
     onTouch: (Offset, Float, Float, Boolean) -> Unit,
 ) {
-    // Use the user's supplied silver robot head as Keu's permanent face.
-    // Preserve tap/double-tap reactions and the existing draggable/zoomable host.
+    // Render the actual lightweight OpenGL 3D Keu hologram. The touch layer remains
+    // Compose-owned so drag, zoom, tap and double-tap controls continue to work.
     Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
-        KeuRobotAvatar(
-            size = size,
-            speaking = speaking,
-            muted = muted,
-            listening = emotion == KeuEmotion.LISTENING,
-            emotion = emotion.ordinal,
-            pulse = pulse,
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context -> KeuHologram3DView(context) },
+            update = { view ->
+                view.updateState(
+                    speaking = speaking,
+                    emotion = emotion.ordinal,
+                    pulse = pulse,
+                    gazeX = gazeX,
+                    gazeY = gazeY,
+                    touchReaction = touchReaction,
+                )
+            },
         )
         Box(
             modifier = Modifier
