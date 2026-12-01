@@ -735,6 +735,16 @@ fun KeuMusicAiConversation(
             voiceEngine.start(
                 status = { voiceStatus = it },
                 transcript = { latestTranscriptHandler(it) },
+                speechStarted = {
+                    if (jarvisVoiceSession.onSpeechStarted() is JarvisVoiceEvent.Interrupt) {
+                        speechJob?.cancel()
+                        cloudTtsEngine.stop()
+                        offlineTtsEngine.stop()
+                        voiceEngine.setOutputActive(false)
+                        onSpeakingChanged(false)
+                        voiceStatus = "Interrompido. Estou ouvindo."
+                    }
+                },
             )
         } else {
             voiceEngine.stop()
