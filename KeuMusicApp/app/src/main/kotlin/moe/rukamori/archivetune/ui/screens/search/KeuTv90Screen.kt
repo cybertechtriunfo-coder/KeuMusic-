@@ -76,7 +76,7 @@ private const val KEUFLIX_SETUP_URL = "https://saimo-tv.com.br/ajustes#minhas-li
 private const val KEUFLIX_MOVIES_LIST = "https://filmes-saimo.pages.dev/"
 private const val KEUFLIX_CHANNELS_LIST = "https://canais-saimo.pages.dev/"
 private const val KEUFLIX_PREFS = "keuflix_saimo_setup"
-private const val KEUFLIX_WHITE_LABEL_SCRIPT = """
+private val KEUFLIX_WHITE_LABEL_SCRIPT = """
 (function () {
   const brand = /sa[ií]mo(?:\\s*tv)?/gi;
   function cleanBranding() {
@@ -341,10 +341,9 @@ fun KeuTv90Screen(navController: NavController) {
                             settings.loadWithOverviewMode = true
                             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                             settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
-                            android.webkit.CookieManager.getInstance().apply {
-                                setAcceptCookie(true)
-                                setAcceptThirdPartyCookies(this@apply, true)
-                            }
+                            val cookieManager = android.webkit.CookieManager.getInstance()
+                            cookieManager.setAcceptCookie(true)
+                            cookieManager.setAcceptThirdPartyCookies(this, true)
                             setLayerType(View.LAYER_TYPE_HARDWARE, null)
                             webChromeClient = object : WebChromeClient() {
                                 override fun onShowCustomView(view: View, callback: CustomViewCallback) {
