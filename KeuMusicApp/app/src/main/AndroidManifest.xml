@@ -46,6 +46,7 @@
     <application
         android:name=".App"
         android:allowBackup="true"
+        android:hardwareAccelerated="true"
         android:largeHeap="true"
         android:allowAudioPlaybackCapture="true"
         android:appCategory="audio"
