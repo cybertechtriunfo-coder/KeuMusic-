@@ -102,8 +102,10 @@ class JarvisVoiceSession(
 
     fun leaveDeafMode() {
         mode = JarvisVoiceMode.WAKE
+        modeBeforeGuard = JarvisVoiceMode.WAKE
         lastAssistantText = ""
         assistantStartedAt = Long.MIN_VALUE
+        assistantFinishedAt = Long.MIN_VALUE
     }
 
     fun resetToWake() {
