@@ -60,6 +60,16 @@ class JarvisVoiceSessionTest {
     }
 
     @Test
+    fun assistantEchoIsStillRejectedImmediatelyAfterBargeIn() {
+        val session = JarvisVoiceSession()
+        session.onAssistantStarted("Estou procurando sua música", 1_000)
+        session.onSpeechStarted()
+        val now = System.nanoTime() / 1_000_000L
+        assertEquals(JarvisVoiceEvent.Ignored, session.onTranscript("procurando sua música", now))
+        assertEquals(JarvisVoiceMode.COMMAND, session.mode)
+    }
+
+    @Test
     fun deafModeSuppressesAllTranscriptsUntilResumed() {
         val session = JarvisVoiceSession()
         session.enterDeafMode()
