@@ -284,10 +284,8 @@ fun KeuTv90Screen(navController: NavController) {
                             settings.loadWithOverviewMode = true
                             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                             settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
-                            android.webkit.CookieManager.getInstance().apply {
-                                setAcceptCookie(true)
-                                setAcceptThirdPartyCookies(this@apply, true)
-                            }
+                            android.webkit.CookieManager.getInstance().setAcceptCookie(true)
+                            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                             setLayerType(View.LAYER_TYPE_HARDWARE, null)
                             webChromeClient = object : WebChromeClient() {
                                 override fun onShowCustomView(view: View, callback: CustomViewCallback) {
@@ -305,7 +303,7 @@ fun KeuTv90Screen(navController: NavController) {
                                 }
                                 override fun onPageFinished(view: WebView, url: String?) {
                                     canGoBack = view.canGoBack()
-                                    pageTitle = view.title?.takeIf { it.isNotBlank() } ?: "KEUFLIX"
+                                    pageTitle = "KEUFLIX"
                                     view.evaluateJavascript(KEUFLIX_WHITE_LABEL_SCRIPT, null)
                                 }
                             }
