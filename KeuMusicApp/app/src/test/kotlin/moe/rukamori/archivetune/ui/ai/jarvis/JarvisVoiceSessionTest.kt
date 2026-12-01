@@ -23,12 +23,13 @@ class JarvisVoiceSessionTest {
     }
 
     @Test
-    fun commandModeConsumesOneUtteranceThenGuards() {
+    fun guardModeTreatsNewSpeechAsBargeIn() {
         val session = JarvisVoiceSession()
         session.onTranscript("Keu", 100)
         assertEquals(JarvisVoiceEvent.Command("próxima música"), session.onTranscript("próxima música", 200))
         assertEquals(JarvisVoiceMode.GUARD, session.mode)
-        assertEquals(JarvisVoiceEvent.Ignored, session.onTranscript("qualquer coisa", 300))
+        assertEquals(JarvisVoiceEvent.Interrupt("qualquer coisa"), session.onTranscript("qualquer coisa", 300))
+        assertEquals(JarvisVoiceMode.COMMAND, session.mode)
     }
 
     @Test
