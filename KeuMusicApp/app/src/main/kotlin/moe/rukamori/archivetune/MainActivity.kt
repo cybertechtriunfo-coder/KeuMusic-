@@ -149,7 +149,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             Box(modifier = Modifier.fillMaxSize()) {
                 YumaApp(
-                activity = this,
+                activity = this@MainActivity,
                 database = database,
                 downloadUtil = downloadUtil,
                 syncUtils = syncUtils,
