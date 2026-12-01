@@ -42,6 +42,7 @@ import moe.rukamori.archivetune.ui.screens.settings.PoTokenScreen
 import moe.rukamori.archivetune.ui.screens.settings.PrivacySettings
 import moe.rukamori.archivetune.ui.screens.settings.StorageSettings
 import moe.rukamori.archivetune.ui.screens.settings.ThemeCreatorScreen
+import moe.rukamori.archivetune.ui.screens.settings.UpdateScreen
 import moe.rukamori.archivetune.ui.state.UpdateState
 
 internal fun NavGraphBuilder.settingsNavigationRoutes(
@@ -132,6 +133,9 @@ internal fun NavGraphBuilder.settingsNavigationRoutes(
                 runCatching { UpdateChannel.valueOf(it) }.getOrNull()
             } ?: defaultUpdateChannel
         ChangelogScreen(navController, channel = channel)
+    }
+    composable("settings/update") {
+        UpdateScreen(navController)
     }
     composable("settings/about") {
         AboutScreen(navController)
