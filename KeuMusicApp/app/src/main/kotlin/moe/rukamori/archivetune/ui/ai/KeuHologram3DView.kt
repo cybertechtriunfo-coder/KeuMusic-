@@ -188,9 +188,34 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
         }
 
         // The chest light becomes a colorful audio pulse while Keu speaks.
+        // J.A.R.V.I.S.-inspired arc-reactor: three compact orbital rings of light
+        // remain attached to the bust, adding a technical HUD feel without replacing
+        // the human hologram or covering its face.
         val corePulse = if (speaking) 0.55f + 0.40f * speakingWave else 0.45f + 0.18f * sin(seconds * 2.3f)
         drawSphere(0f, -0.57f, 0.34f, 0.12f, 0.055f, 0.035f, 0.18f, 0.88f, 1f, corePulse)
         drawSphere(0f, -0.57f, 0.37f, 0.055f, 0.025f, 0.018f, 0.92f, 0.34f, 1f, corePulse)
+        for (ring in 0..2) {
+            val ringRadius = 0.19f + ring * 0.075f
+            val ringSpeed = if (ring % 2 == 0) 1f else -0.72f
+            val ringAlpha = (0.24f + corePulse * 0.30f - ring * 0.035f).coerceIn(0.12f, 0.62f)
+            for (segment in 0 until 20) {
+                val angle = seconds * ringSpeed * (0.7f + ring * 0.16f) +
+                    segment * (2f * PI.toFloat() / 20f) + ring * 0.55f
+                val x = kotlin.math.cos(angle) * ringRadius
+                val y = -0.57f + kotlin.math.sin(angle) * ringRadius * 0.46f
+                val z = 0.385f + ring * 0.006f
+                val dot = if (segment % 5 == 0) 0.014f else 0.008f
+                val tint = if ((segment + ring) % 3 == 0) 0.62f else 0.22f
+                drawSphere(x, y, z, dot, dot, 0.009f, tint, 0.82f, 1f, ringAlpha)
+            }
+        }
+        // A small status beacon changes intensity with the listening/speaking state.
+        val beaconAlpha = when {
+            speaking -> 0.95f
+            listening -> 0.78f
+            else -> 0.42f + 0.18f * sin(seconds * 1.8f)
+        }
+        drawSphere(0f, -0.92f, 0.34f, 0.018f, 0.018f, 0.012f, 0.24f, 0.94f, 1f, beaconAlpha)
 
     }
 
