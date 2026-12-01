@@ -196,18 +196,22 @@ fun YouTubeVideoScreen(
                     } else {
                         AspectRatioFrameLayout.RESIZE_MODE_FIT
                     }
-                    view.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility ->
-                        if (isFullscreen) {
-                            val controller = activity?.window?.let {
-                                WindowCompat.getInsetsController(it, it.decorView)
-                            }
-                            if (visibility == View.VISIBLE) {
-                                controller?.show(WindowInsetsCompat.Type.systemBars())
-                            } else {
-                                controller?.hide(WindowInsetsCompat.Type.systemBars())
+                    val fullscreenVisibilityListener =
+                        PlayerView.ControllerVisibilityListener { visibility: Int ->
+                            if (isFullscreen) {
+                                val controller = activity?.window?.let {
+                                    WindowCompat.getInsetsController(it, it.decorView)
+                                }
+                                if (visibility == View.VISIBLE) {
+                                    controller?.show(WindowInsetsCompat.Type.systemBars())
+                                } else {
+                                    controller?.hide(WindowInsetsCompat.Type.systemBars())
+                                }
                             }
                         }
-                    })
+                    view.setControllerVisibilityListener(
+                        fullscreenVisibilityListener as PlayerView.ControllerVisibilityListener?
+                    )
                     if (isFullscreen) view.hideController()
                 },
                 modifier = Modifier.fillMaxSize(),
