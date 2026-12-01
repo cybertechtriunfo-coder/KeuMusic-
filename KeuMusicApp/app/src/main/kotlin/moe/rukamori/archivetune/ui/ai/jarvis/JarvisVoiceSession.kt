@@ -40,6 +40,7 @@ class JarvisVoiceSession(
 
     private var lastAssistantText = ""
     private var assistantStartedAt = Long.MIN_VALUE
+    private var modeBeforeGuard = JarvisVoiceMode.WAKE
 
     fun onTranscript(rawText: String, nowMs: Long): JarvisVoiceEvent {
         val text = normalize(rawText)
@@ -69,6 +70,7 @@ class JarvisVoiceSession(
 
     /** Call as soon as audio output actually starts, not when synthesis is merely queued. */
     fun onAssistantStarted(text: String, nowMs: Long) {
+        if (mode != JarvisVoiceMode.GUARD) modeBeforeGuard = mode
         lastAssistantText = normalize(text)
         assistantStartedAt = nowMs
         mode = JarvisVoiceMode.GUARD
@@ -78,7 +80,7 @@ class JarvisVoiceSession(
     fun onAssistantFinished() {
         lastAssistantText = ""
         assistantStartedAt = Long.MIN_VALUE
-        if (mode != JarvisVoiceMode.DEAF) mode = JarvisVoiceMode.WAKE
+        if (mode != JarvisVoiceMode.DEAF) mode = modeBeforeGuard
     }
 
     /** A detected user speech onset during GUARD is a barge-in signal. */
@@ -102,6 +104,7 @@ class JarvisVoiceSession(
 
     fun resetToWake() {
         mode = JarvisVoiceMode.WAKE
+        modeBeforeGuard = JarvisVoiceMode.WAKE
         lastAssistantText = ""
         assistantStartedAt = Long.MIN_VALUE
     }
