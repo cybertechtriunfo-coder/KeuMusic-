@@ -93,6 +93,7 @@ class JarvisVoiceSession(
         if (mode != JarvisVoiceMode.GUARD) return JarvisVoiceEvent.Ignored
         mode = JarvisVoiceMode.COMMAND
         modeBeforeGuard = JarvisVoiceMode.WAKE
+        assistantFinishedAt = System.nanoTime() / 1_000_000L
         return JarvisVoiceEvent.Interrupt("")
     }
 
