@@ -194,6 +194,16 @@ fun buildSettingsGroups(
                         }
                         add(
                             SettingsItem(
+                                key = "updates",
+                                icon = painterResource(R.drawable.update),
+                                title = stringResource(R.string.updates),
+                                subtitle = "Versões e notas de versão",
+                                accentColor = MaterialTheme.colorScheme.secondary,
+                                onClick = { navController.navigate("settings/update") },
+                            ),
+                        )
+                        add(
+                            SettingsItem(
                                 key = "about",
                                 icon = painterResource(R.drawable.ic_about),
                                 title = stringResource(R.string.about),
