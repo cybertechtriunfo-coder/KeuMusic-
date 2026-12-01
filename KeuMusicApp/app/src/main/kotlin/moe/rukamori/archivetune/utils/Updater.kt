@@ -296,21 +296,24 @@ object Updater {
     ): String? {
         if (assets == null || assets.length() == 0) return null
         val targetType = if (isCanary) "canary" else "release"
-        val archPrefix = "app-$artifactPrefix${BuildConfig.DEVICE}-${BuildConfig.ARCHITECTURE}"
-        val universalPrefix = "app-$artifactPrefix${BuildConfig.DEVICE}-universal"
+        // Gradle's default variant filename is camel-cased (gmsMobileArm64),
+        // while older release assets may use the hyphenated form.
+        fun normalized(value: String): String = value.lowercase().filter(Char::isLetterOrDigit)
+        val archPrefix = normalized("app-$artifactPrefix${BuildConfig.DEVICE}-${BuildConfig.ARCHITECTURE}")
+        val universalPrefix = normalized("app-$artifactPrefix${BuildConfig.DEVICE}-universal")
 
         val assetList = (0 until assets.length()).mapNotNull(assets::optJSONObject)
 
         val preferred = assetList.firstOrNull { asset ->
-            val name = asset.optString("name", "")
+            val name = normalized(asset.optString("name", ""))
             name.startsWith(archPrefix) &&
-                name.contains(targetType, ignoreCase = true) &&
-                name.endsWith(".apk", ignoreCase = true)
+                name.contains(targetType) &&
+                name.endsWith("apk")
         } ?: assetList.firstOrNull { asset ->
-            val name = asset.optString("name", "")
+            val name = normalized(asset.optString("name", ""))
             name.startsWith(universalPrefix) &&
-                name.contains(targetType, ignoreCase = true) &&
-                name.endsWith(".apk", ignoreCase = true)
+                name.contains(targetType) &&
+                name.endsWith("apk")
         }
 
         return preferred?.optString("browser_download_url")?.takeIf { it.isNotBlank() }
