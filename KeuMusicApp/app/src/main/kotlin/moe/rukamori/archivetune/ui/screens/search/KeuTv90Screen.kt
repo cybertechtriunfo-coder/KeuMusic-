@@ -76,6 +76,35 @@ private const val KEUFLIX_SETUP_URL = "https://saimo-tv.com.br/ajustes#minhas-li
 private const val KEUFLIX_MOVIES_LIST = "https://filmes-saimo.pages.dev/"
 private const val KEUFLIX_CHANNELS_LIST = "https://canais-saimo.pages.dev/"
 private const val KEUFLIX_PREFS = "keuflix_saimo_setup"
+private const val KEUFLIX_WHITE_LABEL_SCRIPT = """
+(function () {
+  const brand = /sa[ií]mo(?:\\s*tv)?/gi;
+  function cleanBranding() {
+    try {
+      const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      nodes.forEach(node => {
+        if (brand.test(node.nodeValue || "")) {
+          brand.lastIndex = 0;
+          node.nodeValue = (node.nodeValue || "").replace(brand, "");
+        }
+        brand.lastIndex = 0;
+      });
+      document.querySelectorAll('img[alt], img[title], img[src]').forEach(img => {
+        const label = [img.alt, img.title, img.getAttribute('src')].join(' ');
+        if (/sa[ií]mo(?:\\s*tv)?/i.test(label)) img.style.setProperty('display', 'none', 'important');
+      });
+    } catch (_) {}
+  }
+  cleanBranding();
+  if (!window.__keuflixBrandObserver) {
+    window.__keuflixBrandObserver = new MutationObserver(cleanBranding);
+    window.__keuflixBrandObserver.observe(document.documentElement, {subtree:true, childList:true, characterData:true});
+  }
+})();
+""".trimIndent()
+
 
 private val KeuFlixRed = Color(0xFFE50914)
 private val KeuFlixBlack = Color(0xFF080808)
@@ -246,11 +275,20 @@ fun KeuTv90Screen(navController: NavController) {
                         WebView(context).apply {
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
+                            settings.databaseEnabled = true
                             settings.loadsImagesAutomatically = true
                             settings.mediaPlaybackRequiresUserGesture = false
                             settings.javaScriptCanOpenWindowsAutomatically = true
                             settings.setSupportMultipleWindows(false)
+                            settings.useWideViewPort = true
+                            settings.loadWithOverviewMode = true
+                            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                             settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+                            android.webkit.CookieManager.getInstance().apply {
+                                setAcceptCookie(true)
+                                setAcceptThirdPartyCookies(this@apply, true)
+                            }
+                            setLayerType(View.LAYER_TYPE_HARDWARE, null)
                             webChromeClient = object : WebChromeClient() {
                                 override fun onShowCustomView(view: View, callback: CustomViewCallback) {
                                     fullScreenCallback?.onCustomViewHidden()
@@ -267,7 +305,8 @@ fun KeuTv90Screen(navController: NavController) {
                                 }
                                 override fun onPageFinished(view: WebView, url: String?) {
                                     canGoBack = view.canGoBack()
-                                    pageTitle = view.title?.takeIf { it.isNotBlank() } ?: "Minhas Listas"
+                                    pageTitle = view.title?.takeIf { it.isNotBlank() } ?: "KEUFLIX"
+                                    view.evaluateJavascript(KEUFLIX_WHITE_LABEL_SCRIPT, null)
                                 }
                             }
                             loadUrl(KEUFLIX_SETUP_URL)
@@ -295,11 +334,20 @@ fun KeuTv90Screen(navController: NavController) {
                         WebView(context).apply {
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
+                            settings.databaseEnabled = true
                             settings.loadsImagesAutomatically = true
                             settings.mediaPlaybackRequiresUserGesture = false
                             settings.javaScriptCanOpenWindowsAutomatically = true
                             settings.setSupportMultipleWindows(false)
+                            settings.useWideViewPort = true
+                            settings.loadWithOverviewMode = true
+                            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                             settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+                            android.webkit.CookieManager.getInstance().apply {
+                                setAcceptCookie(true)
+                                setAcceptThirdPartyCookies(this@apply, true)
+                            }
+                            setLayerType(View.LAYER_TYPE_HARDWARE, null)
                             webChromeClient = object : WebChromeClient() {
                                 override fun onShowCustomView(view: View, callback: CustomViewCallback) {
                                     fullScreenCallback?.onCustomViewHidden()
@@ -317,6 +365,7 @@ fun KeuTv90Screen(navController: NavController) {
                                 override fun onPageFinished(view: WebView, url: String?) {
                                     canGoBack = view.canGoBack()
                                     pageTitle = view.title?.takeIf { it.isNotBlank() } ?: "KEUFLIX"
+                                    view.evaluateJavascript(KEUFLIX_WHITE_LABEL_SCRIPT, null)
                                 }
                             }
                             loadUrl(KEUFLIX_HOME_URL)
