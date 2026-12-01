@@ -49,6 +49,7 @@ class JarvisVoiceSession(
         if (mode == JarvisVoiceMode.GUARD) {
             if (isAssistantEcho(text, nowMs)) return JarvisVoiceEvent.Ignored
             mode = JarvisVoiceMode.COMMAND
+            modeBeforeGuard = JarvisVoiceMode.WAKE
             return JarvisVoiceEvent.Interrupt(rawText.trim())
         }
 
@@ -56,6 +57,7 @@ class JarvisVoiceSession(
             val wake = findWakePhrase(text) ?: return JarvisVoiceEvent.Ignored
             val trailing = text.substring(wake.last + 1).trim()
             mode = if (trailing.isBlank()) JarvisVoiceMode.COMMAND else JarvisVoiceMode.GUARD
+            if (trailing.isNotBlank()) modeBeforeGuard = JarvisVoiceMode.WAKE
             return if (trailing.isBlank()) {
                 JarvisVoiceEvent.WakeAcknowledged
             } else {
@@ -63,7 +65,8 @@ class JarvisVoiceSession(
             }
         }
 
-        // COMMAND mode consumes one complete utterance, then guards while Keu answers.
+        // COMMAND mode consumes one complete utterance, then returns to wake standby.
+        modeBeforeGuard = JarvisVoiceMode.WAKE
         mode = JarvisVoiceMode.GUARD
         return JarvisVoiceEvent.Command(rawText.trim())
     }
@@ -87,6 +90,7 @@ class JarvisVoiceSession(
     fun onSpeechStarted(): JarvisVoiceEvent {
         if (mode != JarvisVoiceMode.GUARD) return JarvisVoiceEvent.Ignored
         mode = JarvisVoiceMode.COMMAND
+        modeBeforeGuard = JarvisVoiceMode.WAKE
         lastAssistantText = ""
         assistantStartedAt = Long.MIN_VALUE
         return JarvisVoiceEvent.Interrupt("")
