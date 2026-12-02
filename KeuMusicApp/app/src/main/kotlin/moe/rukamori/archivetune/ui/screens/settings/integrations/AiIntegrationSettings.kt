@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -31,7 +30,6 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.R
-import moe.rukamori.archivetune.constants.KeuMusicAiEnabledKey
 import moe.rukamori.archivetune.constants.KeuAiChatGptApiKeyKey
 import moe.rukamori.archivetune.constants.KeuAiGeminiApiKeyKey
 import moe.rukamori.archivetune.constants.KeuAiClaudeApiKeyKey
@@ -41,13 +39,11 @@ import moe.rukamori.archivetune.ui.component.PreferenceGroup
 import moe.rukamori.archivetune.ui.screens.settings.components.YumaSettingsScaffold
 import moe.rukamori.archivetune.ui.utils.backToMain
 import moe.rukamori.archivetune.utils.dataStore
-import moe.rukamori.archivetune.utils.rememberPreference
 
 @Composable
 fun AiIntegrationSettings(navController: NavController) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val (assistantEnabled, setAssistantEnabled) = rememberPreference(KeuMusicAiEnabledKey, false)
     val preferences by context.dataStore.data.collectAsState(initial = emptyPreferences())
     var editingProvider by rememberSaveable { mutableStateOf("") }
     var apiKeyInput by rememberSaveable { mutableStateOf("") }
@@ -116,25 +112,11 @@ fun AiIntegrationSettings(navController: NavController) {
         PreferenceGroup(title = "Assistente virtual") {
             item {
                 PreferenceEntry(
-                    title = { Text("Ativar integração KeuMusic IA") },
-                    description = if (assistantEnabled) {
-                        "Keu está ativo. O holograma conversa por voz e controla a reprodução."
-                    } else {
-                        "Ative para habilitar o assistente KeuMusic. A configuração técnica fica automática."
+                    title = { Text("KeuMusic IA • reconstrução em andamento") },
+                    description = {
+                        Text("A integração antiga está temporariamente pausada para impedir fechamentos do aplicativo. O KeuMusic continua funcionando normalmente; voz, holograma e reconhecimento offline serão reativados por etapas após os testes.")
                     },
                     icon = { Icon(painterResource(R.drawable.auto_awesome), null) },
-                    trailingContent = {
-                        Switch(
-                            checked = assistantEnabled,
-                            onCheckedChange = { enabled ->
-                                setAssistantEnabled(enabled)
-                            },
-                        )
-                    },
-                    onClick = {
-                        val enabled = !assistantEnabled
-                        setAssistantEnabled(enabled)
-                    },
                 )
             }
         }
