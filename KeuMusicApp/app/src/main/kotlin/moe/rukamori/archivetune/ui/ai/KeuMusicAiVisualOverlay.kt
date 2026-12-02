@@ -59,6 +59,7 @@ import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.constants.KeuMusicAiVisualEnabledKey
 import moe.rukamori.archivetune.ui.PlayerViewModel
 import moe.rukamori.archivetune.ui.ai.engine.KeuElevenLabsTtsEngine
+import moe.rukamori.archivetune.ui.ai.engine.KeuOfflineTtsEngine
 import moe.rukamori.archivetune.utils.dataStore
 import kotlin.math.roundToInt
 
@@ -96,9 +97,13 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
     var voiceStatus by rememberSaveable { mutableStateOf("Voz pronta para teste") }
     val scope = rememberCoroutineScope()
     val voiceEngine = remember(context) { KeuElevenLabsTtsEngine(context.applicationContext) }
+    val offlineVoiceEngine = remember(context) { KeuOfflineTtsEngine(context.applicationContext) }
 
     DisposableEffect(voiceEngine) {
-        onDispose { voiceEngine.stop() }
+        onDispose {
+            voiceEngine.stop()
+            offlineVoiceEngine.release()
+        }
     }
 
     LaunchedEffect(playerViewModel) {
@@ -108,6 +113,7 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
                 voiceJob?.cancel()
                 voiceJob = null
                 voiceEngine.stop()
+                offlineVoiceEngine.stop()
                 speaking = false
                 voiceStatus = "Voz pausada durante vídeo"
             }
@@ -221,28 +227,53 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
                         voiceJob?.cancel()
                         voiceJob = null
                         voiceEngine.stop()
+                        offlineVoiceEngine.stop()
                         speaking = false
                         voiceStatus = "Voz interrompida"
                     } else {
                         voiceJob = scope.launch {
                             voiceStatus = "Conectando à voz oficial..."
+                            val greeting = "Olá! Sou o KeuMusic, mas pode me chamar de Keu. Fui criado por Cleudeson Soares. Estou pronto para ajudar você a aproveitar sua música."
                             try {
+                                voiceStatus = "Conectando à voz oficial..."
                                 voiceEngine.speak(
-                                    text = "Olá! Sou o KeuMusic, mas pode me chamar de Keu. Fui criado por Cleudeson Soares. Estou pronto para ajudar você a aproveitar sua música.",
+                                    text = greeting,
                                     onStart = {
                                         speaking = true
                                         voiceStatus = "Keu está falando"
                                     },
                                     onDone = {
                                         speaking = false
-                                        voiceStatus = "Voz pronta para teste"
+                                        voiceStatus = "Voz oficial concluída"
                                     },
                                 )
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
+                            } catch (cloudError: Exception) {
+                                if (cloudError.message?.contains("HTTP 503") == true ||
+                                    cloudError.message?.contains("HTTP 502") == true ||
+                                    cloudError.message?.contains("HTTP 504") == true ||
+                                    cloudError.message?.contains("timeout", ignoreCase = true) == true
+                                ) {
+                                    voiceStatus = "Voz online indisponível • ativando voz masculina offline..."
+                                    offlineVoiceEngine.initialize { message -> voiceStatus = message }
+                                    offlineVoiceEngine.speak(
+                                        text = greeting,
+                                        onStart = {
+                                            speaking = true
+                                            voiceStatus = "Keu está falando • voz masculina offline"
+                                        },
+                                        onDone = {
+                                            speaking = false
+                                            voiceStatus = "Voz masculina offline concluída"
+                                        },
+                                    )
+                                } else {
+                                    throw cloudError
+                                }
                             } catch (error: Exception) {
                                 speaking = false
-                                voiceStatus = error.message?.take(90) ?: "Não foi possível reproduzir a voz."
+                                voiceStatus = error.message?.take(120) ?: "Não foi possível reproduzir a voz."
                             } finally {
                                 speaking = false
                                 voiceJob = null
