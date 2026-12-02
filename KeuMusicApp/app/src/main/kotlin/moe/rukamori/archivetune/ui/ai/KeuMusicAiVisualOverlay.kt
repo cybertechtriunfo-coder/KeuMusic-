@@ -51,7 +51,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -59,7 +58,6 @@ import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.constants.KeuMusicAiVisualEnabledKey
 import moe.rukamori.archivetune.ui.PlayerViewModel
 import moe.rukamori.archivetune.ui.ai.engine.KeuElevenLabsTtsEngine
-import moe.rukamori.archivetune.ui.ai.engine.KeuOfflineTtsEngine
 import moe.rukamori.archivetune.utils.dataStore
 import kotlin.math.roundToInt
 
@@ -97,12 +95,10 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
     var voiceStatus by rememberSaveable { mutableStateOf("Voz pronta para teste") }
     val scope = rememberCoroutineScope()
     val voiceEngine = remember(context) { KeuElevenLabsTtsEngine(context.applicationContext) }
-    val offlineVoiceEngine = remember(context) { KeuOfflineTtsEngine(context.applicationContext) }
 
     DisposableEffect(voiceEngine) {
         onDispose {
             voiceEngine.stop()
-            offlineVoiceEngine.release()
         }
     }
 
@@ -113,7 +109,6 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
                 voiceJob?.cancel()
                 voiceJob = null
                 voiceEngine.stop()
-                offlineVoiceEngine.stop()
                 speaking = false
                 voiceStatus = "Voz pausada durante vídeo"
             }
@@ -204,22 +199,20 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
                 )
             }
 
-            AndroidView(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                factory = { viewContext -> KeuHologram3DView(viewContext) },
-                update = { view ->
-                    view.updateState(
-                        speaking = speaking,
-                        emotion = if (speaking) 1 else 0,
-                        pulse = pulse,
-                        gazeX = 0f,
-                        gazeY = 0f,
-                        touchReaction = 0,
-                    )
-                },
-            )
+            Box(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentAlignment = Alignment.Center,
+            ) {
+                // Use the approved white robot artwork instead of the legacy blue 3D human.
+                KeuRobotAvatar(
+                    size = if (expanded) 150.dp else 96.dp,
+                    speaking = speaking,
+                    muted = false,
+                    listening = false,
+                    emotion = if (speaking) 1 else 0,
+                    pulse = pulse,
+                )
+            }
 
             Button(
                 onClick = {
@@ -235,43 +228,17 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
                             voiceStatus = "Conectando à voz oficial..."
                             val greeting = "Olá! Sou o KeuMusic, mas pode me chamar de Keu. Fui criado por Cleudeson Soares. Estou pronto para ajudar você a aproveitar sua música."
                             try {
-                                try {
-                                    voiceStatus = "Conectando à voz oficial..."
-                                    voiceEngine.speak(
-                                        text = greeting,
-                                        onStart = {
-                                            speaking = true
-                                            voiceStatus = "Keu está falando"
-                                        },
-                                        onDone = {
-                                            speaking = false
-                                            voiceStatus = "Voz oficial concluída"
-                                        },
-                                    )
-                                } catch (cancelled: CancellationException) {
-                                    throw cancelled
-                                } catch (cloudError: Exception) {
-                                    val retryOffline =
-                                        cloudError.message?.contains("HTTP 503") == true ||
-                                            cloudError.message?.contains("HTTP 502") == true ||
-                                            cloudError.message?.contains("HTTP 504") == true ||
-                                            cloudError.message?.contains("timeout", ignoreCase = true) == true
-                                    if (!retryOffline) throw cloudError
-
-                                    voiceStatus = "Voz online indisponível • ativando voz masculina offline..."
-                                    offlineVoiceEngine.initialize { message -> voiceStatus = message }
-                                    offlineVoiceEngine.speak(
-                                        text = greeting,
-                                        onStart = {
-                                            speaking = true
-                                            voiceStatus = "Keu está falando • voz masculina offline"
-                                        },
-                                        onDone = {
-                                            speaking = false
-                                            voiceStatus = "Voz masculina offline concluída"
-                                        },
-                                    )
-                                }
+                                voiceEngine.speak(
+                                    text = greeting,
+                                    onStart = {
+                                        speaking = true
+                                        voiceStatus = "Keu está falando"
+                                    },
+                                    onDone = {
+                                        speaking = false
+                                        voiceStatus = "Voz oficial concluída"
+                                    },
+                                )
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (error: Exception) {
