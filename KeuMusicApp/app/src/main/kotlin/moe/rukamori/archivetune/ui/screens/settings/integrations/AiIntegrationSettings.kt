@@ -34,8 +34,10 @@ import moe.rukamori.archivetune.constants.KeuAiChatGptApiKeyKey
 import moe.rukamori.archivetune.constants.KeuAiGeminiApiKeyKey
 import moe.rukamori.archivetune.constants.KeuAiClaudeApiKeyKey
 import moe.rukamori.archivetune.constants.KeuAiOpenRouterApiKeyKey
+import moe.rukamori.archivetune.constants.KeuMusicAiVisualEnabledKey
 import moe.rukamori.archivetune.ui.component.PreferenceEntry
 import moe.rukamori.archivetune.ui.component.PreferenceGroup
+import moe.rukamori.archivetune.ui.component.SwitchPreference
 import moe.rukamori.archivetune.ui.screens.settings.components.YumaSettingsScaffold
 import moe.rukamori.archivetune.ui.utils.backToMain
 import moe.rukamori.archivetune.utils.dataStore
@@ -115,6 +117,21 @@ fun AiIntegrationSettings(navController: NavController) {
                     title = { Text("KeuMusic IA • reconstrução em andamento") },
                     description = "A integração antiga está temporariamente pausada para impedir fechamentos do aplicativo. O KeuMusic continua funcionando normalmente; voz, holograma e reconhecimento offline serão reativados por etapas após os testes.",
                     icon = { Icon(painterResource(R.drawable.auto_awesome), null) },
+                )
+            }
+        }
+
+        PreferenceGroup(title = "Holograma") {
+            item {
+                SwitchPreference(
+                    title = { Text("Holograma visual (teste)") },
+                    description = "Exibe somente o personagem 3D flutuante. Não ativa microfone, reconhecimento de voz, TTS ou serviços de IA.",
+                    checked = preferences[KeuMusicAiVisualEnabledKey] ?: false,
+                    onCheckedChange = { enabled ->
+                        scope.launch {
+                            context.dataStore.edit { prefs -> prefs[KeuMusicAiVisualEnabledKey] = enabled }
+                        }
+                    },
                 )
             }
         }
