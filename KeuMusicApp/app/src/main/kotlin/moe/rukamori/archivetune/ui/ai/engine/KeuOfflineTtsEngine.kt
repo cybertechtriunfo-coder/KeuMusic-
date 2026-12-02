@@ -106,12 +106,15 @@ class KeuOfflineTtsEngine(private val context: Context) {
                 if (generated.sampleRate != sampleRate) error("A voz mudou a frequência de áudio durante a resposta.")
                 val samples = KeuVoiceEffects.process(generated.samples, generated.sampleRate)
                 if (track == null) {
+                    // PCM 16-bit is the most widely supported AudioTrack output
+                    // format across Android OEM audio HALs. Some devices report
+                    // PCM_FLOAT support but silently produce no audible output.
                     val minBuffer = AudioTrack.getMinBufferSize(
-                        sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT,
+                        sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT,
                     )
-                    if (minBuffer <= 0) error("O aparelho não aceita o formato de áudio da voz.")
+                    if (minBuffer <= 0) error("O aparelho não aceita saída de áudio PCM 16-bit (código $minBuffer).")
                     val format = AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                         .setSampleRate(sampleRate)
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                         .build()
@@ -130,10 +133,15 @@ class KeuOfflineTtsEngine(private val context: Context) {
                     track.play()
                     main.post(onStart)
                 }
+                // Convert sherpa's normalized float samples to signed PCM16.
+                // AudioTrack.write(ShortArray) is supported consistently on Android 8+.
+                val pcm16 = ShortArray(samples.size) { index ->
+                    (samples[index].coerceIn(-1f, 1f) * 32767f).toInt().toShort()
+                }
                 var offset = 0
-                while (offset < samples.size && !released && currentTrack === track) {
-                    val written = track.write(samples, offset, minOf(2_048, samples.size - offset), AudioTrack.WRITE_BLOCKING)
-                    if (written < 0) error("Falha ao reproduzir a voz (áudio $written).")
+                while (offset < pcm16.size && !released && currentTrack === track) {
+                    val written = track.write(pcm16, offset, minOf(2_048, pcm16.size - offset), AudioTrack.WRITE_BLOCKING)
+                    if (written < 0) error("Falha ao reproduzir a voz (AudioTrack.write=$written).")
                     if (written == 0) Thread.sleep(8) else {
                         offset += written
                         totalWritten += written
