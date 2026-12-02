@@ -228,19 +228,22 @@ fun KeuMusicAiConversation(
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permissionGranted = granted
-        if (granted) {
-            handsFreeEnabled = true
-            voiceStatus = "Microfone autorizado • iniciando escuta automática"
+        // Do not load the large offline Whisper model while the welcome TTS is
+        // synthesizing/playing. On memory-constrained phones, running both native
+        // audio models at once can terminate the entire app.
+        handsFreeEnabled = false
+        voiceStatus = if (granted) {
+            "Microfone autorizado • primeiro vou concluir a saudação por voz."
         } else {
-            handsFreeEnabled = false
-            voiceStatus = "Permissão de microfone não concedida. Você pode ativá-la nas configurações do app."
+            "Permissão de microfone não concedida. Você pode ativá-la nas configurações do app."
         }
     }
 
     LaunchedEffect(permissionGranted) {
         if (permissionGranted) {
-            handsFreeEnabled = true
-            voiceStatus = "Microfone autorizado • Keu está iniciando a escuta automaticamente."
+            // Listening is started after the greeting has finished playing.
+            // This avoids loading Whisper at the same time as ElevenLabs/Piper TTS.
+            voiceStatus = "Microfone autorizado • preparando a saudação do Keu."
         } else {
             voiceStatus = "Solicitando acesso ao microfone para iniciar a conversa por voz."
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -344,6 +347,12 @@ fun KeuMusicAiConversation(
                 onSpeakingChanged(true)
             }
             val onDone = {
+                // Start the large offline recognizer only after TTS playback ends.
+                // This serializes native speech models and reduces peak RAM usage.
+                if (permissionGranted) {
+                    handsFreeEnabled = true
+                    voiceStatus = "Saudação concluída • Keu está ativando a escuta offline."
+                }
                 // A user barge-in has already moved the session to COMMAND; do not
                 // overwrite that state when cancellation settles the old TTS job.
                 if (jarvisVoiceSession.mode != moe.rukamori.archivetune.ui.ai.jarvis.JarvisVoiceMode.COMMAND) {
