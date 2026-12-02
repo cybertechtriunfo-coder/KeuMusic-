@@ -55,9 +55,6 @@ import moe.rukamori.archivetune.ui.utils.LocalGlobalVisibility
 import moe.rukamori.archivetune.ui.utils.LocalPlayerIsExpanded
 import moe.rukamori.archivetune.utils.SyncUtils
 
-// Safety gate: the legacy AI overlay stays unmounted while the isolated JARVIS rebuild is underway.
-private const val KEUMUSIC_AI_REBUILD_PAUSED = true
-
 @Composable
 fun ScaffoldShell(
     activity: ComponentActivity,
