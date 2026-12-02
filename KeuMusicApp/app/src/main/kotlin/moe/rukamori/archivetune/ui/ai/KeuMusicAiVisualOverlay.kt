@@ -52,6 +52,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.constants.KeuMusicAiVisualEnabledKey
@@ -89,6 +91,7 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
     var avatarScale by rememberSaveable { mutableFloatStateOf(1f) }
     var videoPlaybackActive by rememberSaveable { mutableStateOf(false) }
     var speaking by rememberSaveable { mutableStateOf(false) }
+    var voiceJob by remember { mutableStateOf<Job?>(null) }
     var voiceStatus by rememberSaveable { mutableStateOf("Voz pronta para teste") }
     val scope = rememberCoroutineScope()
     val voiceEngine = remember(context) { KeuElevenLabsTtsEngine(context.applicationContext) }
@@ -100,7 +103,9 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
     LaunchedEffect(playerViewModel) {
         while (true) {
             videoPlaybackActive = playerViewModel.hasActiveVideoPlayback()
-            if (videoPlaybackActive && speaking) {
+            if (videoPlaybackActive && (speaking || voiceJob?.isActive == true)) {
+                voiceJob?.cancel()
+                voiceJob = null
                 voiceEngine.stop()
                 speaking = false
                 voiceStatus = "Voz pausada durante vídeo"
@@ -211,12 +216,14 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
 
             Button(
                 onClick = {
-                    if (speaking) {
+                    if (speaking || voiceJob?.isActive == true) {
+                        voiceJob?.cancel()
+                        voiceJob = null
                         voiceEngine.stop()
                         speaking = false
                         voiceStatus = "Voz interrompida"
                     } else {
-                        scope.launch {
+                        voiceJob = scope.launch {
                             voiceStatus = "Conectando à voz oficial..."
                             try {
                                 voiceEngine.speak(
@@ -230,9 +237,14 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
                                         voiceStatus = "Voz pronta para teste"
                                     },
                                 )
-                            } catch (error: Throwable) {
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
                                 speaking = false
                                 voiceStatus = error.message?.take(90) ?: "Não foi possível reproduzir a voz."
+                            } finally {
+                                speaking = false
+                                voiceJob = null
                             }
                         }
                     }
