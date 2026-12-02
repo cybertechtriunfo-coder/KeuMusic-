@@ -113,9 +113,7 @@ fun AiIntegrationSettings(navController: NavController) {
             item {
                 PreferenceEntry(
                     title = { Text("KeuMusic IA • reconstrução em andamento") },
-                    description = {
-                        Text("A integração antiga está temporariamente pausada para impedir fechamentos do aplicativo. O KeuMusic continua funcionando normalmente; voz, holograma e reconhecimento offline serão reativados por etapas após os testes.")
-                    },
+                    description = "A integração antiga está temporariamente pausada para impedir fechamentos do aplicativo. O KeuMusic continua funcionando normalmente; voz, holograma e reconhecimento offline serão reativados por etapas após os testes.",
                     icon = { Icon(painterResource(R.drawable.auto_awesome), null) },
                 )
             }
