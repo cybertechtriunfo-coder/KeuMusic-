@@ -84,6 +84,7 @@ fun KeuMusicAiVisualOverlayHost(playerViewModel: PlayerViewModel) {
 
 @Composable
 private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
+    val context = LocalContext.current
     var dismissed by rememberSaveable { mutableStateOf(false) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     var avatarX by rememberSaveable { mutableFloatStateOf(Float.NaN) }
