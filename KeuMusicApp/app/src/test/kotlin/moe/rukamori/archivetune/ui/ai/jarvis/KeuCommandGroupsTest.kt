@@ -1,6 +1,7 @@
 package moe.rukamori.archivetune.ui.ai.jarvis
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KeuCommandGroupsTest {
@@ -14,6 +15,23 @@ class KeuCommandGroupsTest {
     }
 
     @Test
+    fun wakeWordIsRemovedBeforeRoutingAndReported() {
+        val groups = KeuCommandGroups(KeuCommandGroup.PLAYBACK)
+        val routed = groups.route("KeuMusic, próxima música por favor")
+        assertEquals(KeuCommandIntent.NEXT, routed.intent)
+        assertTrue(routed.wakeWordDetected)
+    }
+
+    @Test
+    fun requestedTrackIsExtractedWithoutExecutingIt() {
+        val groups = KeuCommandGroups()
+        val routed = groups.route("Keu, toca a música Evidências")
+        assertEquals(KeuCommandIntent.PLAY_REQUESTED_TRACK, routed.intent)
+        assertEquals("evidencias", routed.requestedTrack)
+        assertTrue(routed.wakeWordDetected)
+    }
+
+    @Test
     fun radioAndVideoHaveDedicatedCommandGroups() {
         val groups = KeuCommandGroups(KeuCommandGroup.PLAYBACK)
         assertEquals(KeuCommandIntent.OPEN_RADIO, groups.route("Abrir rádio").intent)
@@ -23,6 +41,13 @@ class KeuCommandGroupsTest {
         groups.select(KeuCommandGroup.PLAYBACK)
         assertEquals(KeuCommandIntent.OPEN_VIDEO, groups.route("Keu Tube").intent)
         assertEquals(KeuCommandGroup.VIDEO, groups.activeGroup)
+    }
+
+    @Test
+    fun conversationCanNavigateToExploreAndSearch() {
+        val groups = KeuCommandGroups()
+        assertEquals(KeuCommandIntent.OPEN_EXPLORE, groups.route("Keu, abre o explorar").intent)
+        assertEquals(KeuCommandIntent.OPEN_SEARCH, groups.route("abrir pesquisa de música").intent)
     }
 
     @Test
