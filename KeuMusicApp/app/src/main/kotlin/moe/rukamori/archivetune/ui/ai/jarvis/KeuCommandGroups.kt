@@ -101,7 +101,7 @@ class KeuCommandGroups(
 
     private fun classifyActiveGroup(text: String): KeuCommandIntent = when (activeGroup) {
         KeuCommandGroup.CONVERSATION -> when {
-            containsAny(text, "abrir explorar", "abre explorar", "ir para explorar") -> KeuCommandIntent.OPEN_EXPLORE
+            containsAny(text, "abrir explorar", "abrir o explorar", "abre explorar", "abre o explorar", "ir para explorar") -> KeuCommandIntent.OPEN_EXPLORE
             containsAny(text, "abrir busca", "abrir pesquisa", "pesquisar musica", "buscar musica") -> KeuCommandIntent.OPEN_SEARCH
             containsAny(text, "ajuda", "o que voce faz", "como usar", "quais comandos") -> {
                 activeGroup = KeuCommandGroup.APP_HELP
