@@ -106,8 +106,8 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
         val density = androidx.compose.ui.platform.LocalDensity.current
         val maxWidthPx = with(density) { maxWidth.toPx() }
         val maxHeightPx = with(density) { maxHeight.toPx() }
-        val panelWidth = if (expanded) 204.dp else 124.dp
-        val panelHeight = if (expanded) 282.dp else 174.dp
+        val panelWidth = ((if (expanded) 204f else 124f) * avatarScale).dp
+        val panelHeight = ((if (expanded) 282f else 174f) * avatarScale).dp
         val panelWidthPx = with(density) { panelWidth.toPx() }
         val panelHeightPx = with(density) { panelHeight.toPx() }
         val marginPx = with(density) { 14.dp.toPx() }
