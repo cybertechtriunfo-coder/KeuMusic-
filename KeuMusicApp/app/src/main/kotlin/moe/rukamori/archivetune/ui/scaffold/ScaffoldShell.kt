@@ -36,6 +36,7 @@ import moe.rukamori.archivetune.home.effects.LocalHomeBackgroundStyle
 import moe.rukamori.archivetune.home.effects.ScreenBackground
 import moe.rukamori.archivetune.playback.PlayerConnection
 import moe.rukamori.archivetune.ui.PlayerViewModel
+import moe.rukamori.archivetune.ui.ai.KeuMusicAiVisualOverlayHost
 import moe.rukamori.archivetune.ui.component.BottomSheetPageState
 import moe.rukamori.archivetune.ui.component.LocalBottomSheetPageState
 import moe.rukamori.archivetune.ui.component.LocalMenuState
@@ -219,6 +220,8 @@ fun ScaffoldShell(
                             onExpansionFraction = onExpansionFraction,
                             scrollVisibilityFactor = barScrollVisibility.scrollVisibilityFactor,
                         )
+
+                        KeuMusicAiVisualOverlayHost(playerViewModel = playerViewModel)
 
                         GlobalDialogsHost(
                             navController = navController,
