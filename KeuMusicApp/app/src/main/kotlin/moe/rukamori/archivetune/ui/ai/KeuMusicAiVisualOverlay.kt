@@ -27,14 +27,19 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,8 +53,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.constants.KeuMusicAiVisualEnabledKey
 import moe.rukamori.archivetune.ui.PlayerViewModel
+import moe.rukamori.archivetune.ui.ai.engine.KeuElevenLabsTtsEngine
 import moe.rukamori.archivetune.utils.dataStore
 import kotlin.math.roundToInt
 
@@ -81,10 +88,23 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
     var avatarY by rememberSaveable { mutableFloatStateOf(Float.NaN) }
     var avatarScale by rememberSaveable { mutableFloatStateOf(1f) }
     var videoPlaybackActive by rememberSaveable { mutableStateOf(false) }
+    var speaking by rememberSaveable { mutableStateOf(false) }
+    var voiceStatus by rememberSaveable { mutableStateOf("Voz pronta para teste") }
+    val scope = rememberCoroutineScope()
+    val voiceEngine = remember(context) { KeuElevenLabsTtsEngine(context.applicationContext) }
+
+    DisposableEffect(voiceEngine) {
+        onDispose { voiceEngine.stop() }
+    }
 
     LaunchedEffect(playerViewModel) {
         while (true) {
             videoPlaybackActive = playerViewModel.hasActiveVideoPlayback()
+            if (videoPlaybackActive && speaking) {
+                voiceEngine.stop()
+                speaking = false
+                voiceStatus = "Voz pausada durante vídeo"
+            }
             delay(300)
         }
     }
@@ -179,14 +199,62 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
                 factory = { viewContext -> KeuHologram3DView(viewContext) },
                 update = { view ->
                     view.updateState(
-                        speaking = false,
-                        emotion = 0,
+                        speaking = speaking,
+                        emotion = if (speaking) 1 else 0,
                         pulse = pulse,
                         gazeX = 0f,
                         gazeY = 0f,
                         touchReaction = 0,
                     )
                 },
+            )
+
+            Button(
+                onClick = {
+                    if (speaking) {
+                        voiceEngine.stop()
+                        speaking = false
+                        voiceStatus = "Voz interrompida"
+                    } else {
+                        scope.launch {
+                            voiceStatus = "Conectando à voz oficial..."
+                            try {
+                                voiceEngine.speak(
+                                    text = "Olá! Sou o KeuMusic, mas pode me chamar de Keu. Fui criado por Cleudeson Soares. Estou pronto para ajudar você a aproveitar sua música.",
+                                    onStart = {
+                                        speaking = true
+                                        voiceStatus = "Keu está falando"
+                                    },
+                                    onDone = {
+                                        speaking = false
+                                        voiceStatus = "Voz pronta para teste"
+                                    },
+                                )
+                            } catch (error: Throwable) {
+                                speaking = false
+                                voiceStatus = error.message?.take(90) ?: "Não foi possível reproduzir a voz."
+                            }
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(32.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = VisualKeuCyan,
+                    contentColor = Color(0xFF03111C),
+                ),
+            ) {
+                Text(
+                    text = if (speaking) "Parar voz" else "Ouvir voz do Keu",
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+
+            Text(
+                text = voiceStatus,
+                color = if (speaking) VisualKeuCyan else Color.White.copy(alpha = 0.78f),
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 2,
             )
 
             Text(
