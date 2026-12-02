@@ -47,7 +47,6 @@ import java.text.Normalizer
 import java.util.Locale
 import moe.rukamori.archivetune.ai.KeuMusicAiBrain
 import moe.rukamori.archivetune.ui.ai.engine.KeuOfflineSpeechEngine
-import moe.rukamori.archivetune.ui.ai.engine.KeuOfflineTtsEngine
 import moe.rukamori.archivetune.ui.ai.engine.KeuElevenLabsTtsEngine
 import moe.rukamori.archivetune.ui.ai.jarvis.JarvisVoiceEvent
 import moe.rukamori.archivetune.ui.ai.jarvis.JarvisVoiceSession
@@ -104,7 +103,6 @@ fun KeuMusicAiConversation(
     val voiceEngine = remember(context) { KeuOfflineSpeechEngine(context) }
     val jarvisVoiceSession = remember { JarvisVoiceSession() }
     val cloudTtsEngine = remember(context) { KeuElevenLabsTtsEngine(context) }
-    val offlineTtsEngine = remember(context) { KeuOfflineTtsEngine(context) }
 
     // Android system TTS is not initialized during overlay startup. The official
     // ElevenLabs voice is the only startup voice; native/offline engines remain lazy.
@@ -175,7 +173,6 @@ fun KeuMusicAiConversation(
         if (voiceMuted) {
             speechJob?.cancel()
             cloudTtsEngine.stop()
-            offlineTtsEngine.stop()
             voiceEngine.setOutputActive(false)
             onSpeakingChanged(false)
         }
@@ -284,7 +281,6 @@ fun KeuMusicAiConversation(
                 onSpeakingChanged(false)
             }
             cloudTtsEngine.stop()
-            offlineTtsEngine.stop()
             // Suppress microphone capture during ElevenLabs synthesis as well as playback;
             // otherwise the recognizer can mistake the assistant's own voice for a new command.
             voiceEngine.setOutputActive(true)
@@ -301,38 +297,13 @@ fun KeuMusicAiConversation(
                 onDone()
                 throw cancelled
             } catch (error: Exception) {
+                // Do not initialize the native Piper/ONNX synthesizer automatically here.
+                // On some Android devices its first native load can terminate the process.
+                // Keep the conversation alive and report the cloud error without a fallback crash.
+                onDone()
                 val cloudDetail = error.message.orEmpty().take(110)
-                voiceStatus = "ElevenLabs indisponível (${cloudDetail.ifBlank { "sem resposta" }}). Ativando voz offline..."
-                try {
-                    // Piper Cadu is bundled in the APK: fallback does not require a
-                    // network connection or a second provider and preserves the male pt-BR identity.
-                    offlineTtsEngine.initialize { status -> voiceStatus = status }
-                    offlineTtsEngine.speak(
-                        text = answer,
-                        onStart = onStart,
-                        onDone = {
-                            onDone()
-                            voiceStatus = "Keu falou • voz masculina offline pt-BR (Piper Cadu)"
-                        },
-                        onError = { detail -> voiceStatus = "Falha na voz offline: ${detail.take(110)}" },
-                    )
-                } catch (cancelled: CancellationException) {
-                    onDone()
-                    throw cancelled
-                } catch (fallbackError: LinkageError) {
-                    // Native ONNX/sherpa initialization can fail with UnsatisfiedLinkError
-                    // or another LinkageError. Exception does not catch Error subclasses;
-                    // letting this escape a Compose coroutine can terminate the app.
-                    onDone()
-                    val detail = fallbackError.message.orEmpty().take(100)
-                    voiceStatus = "Motor de voz offline indisponível neste aparelho: ${detail.ifBlank { "falha ao carregar a biblioteca nativa" }}"
-                    onAssistantMessageChanged("Não consegui iniciar a voz offline agora. A resposta ficou registrada na conversa.")
-                } catch (fallbackError: Exception) {
-                    onDone()
-                    val offlineDetail = fallbackError.message.orEmpty().take(100)
-                    voiceStatus = "Falha nas vozes online e offline: ${offlineDetail.ifBlank { "não foi possível gerar áudio" }}"
-                    onAssistantMessageChanged("Não consegui reproduzir minha voz agora. A resposta ficou registrada na conversa.")
-                }
+                voiceStatus = "Voz oficial indisponível (${cloudDetail.ifBlank { "sem resposta" }}). A resposta ficou registrada na conversa."
+                onAssistantMessageChanged("Não consegui reproduzir minha voz agora. A resposta ficou registrada na conversa.")
             }
         }
     }
@@ -620,8 +591,7 @@ fun KeuMusicAiConversation(
                 addConversationLine("Você", transcript)
                 speechJob?.cancel()
                 cloudTtsEngine.stop()
-                offlineTtsEngine.stop()
-                voiceEngine.setOutputActive(false)
+                    voiceEngine.setOutputActive(false)
                 onSpeakingChanged(false)
                 processCommand(event.text.ifBlank { transcript })
             }
@@ -656,10 +626,6 @@ fun KeuMusicAiConversation(
         }
     }
 
-    DisposableEffect(offlineTtsEngine) {
-        onDispose { offlineTtsEngine.release() }
-    }
-
     DisposableEffect(voiceEngine) {
         onDispose {
             voiceEngine.release()
@@ -678,8 +644,7 @@ fun KeuMusicAiConversation(
                     if (jarvisVoiceSession.onSpeechStarted() is JarvisVoiceEvent.Interrupt) {
                         speechJob?.cancel()
                         cloudTtsEngine.stop()
-                        offlineTtsEngine.stop()
-                        voiceEngine.setOutputActive(false)
+                                    voiceEngine.setOutputActive(false)
                         onSpeakingChanged(false)
                         voiceStatus = "Interrompido. Estou ouvindo."
                     }
