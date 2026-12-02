@@ -30,7 +30,7 @@ internal class KeuHologram3DView(context: Context) : GLSurfaceView(context) {
         setEGLContextClientVersion(2)
         setEGLConfigChooser(8, 8, 8, 8, 16, 0)
         holder.setFormat(android.graphics.PixelFormat.TRANSLUCENT)
-        setZOrderOnTop(true)
+        setZOrderMediaOverlay(true)
         setRenderer(hologramRenderer)
         renderMode = RENDERMODE_CONTINUOUSLY
         setBackgroundColor(android.graphics.Color.TRANSPARENT)
