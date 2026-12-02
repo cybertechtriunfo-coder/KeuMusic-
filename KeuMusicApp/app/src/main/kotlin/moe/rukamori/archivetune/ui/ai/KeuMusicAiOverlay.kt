@@ -259,7 +259,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel, navController: NavHostCo
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "KEU",
+                                "J.A.R.V.I.S  •  KEUMUSIC",
                                 modifier = Modifier.weight(1f),
                                 color = AiCyan,
                                 style = MaterialTheme.typography.labelLarge,
@@ -269,7 +269,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel, navController: NavHostCo
                             MiniControl("⌄") { expanded = false }
                             MiniControl("×") { dismissed = true; expanded = false }
                         }
-                        HologramFace(
+                        JarvisCoreDisplay(
                             size = (154f * avatarScale).dp,
                             pulse = pulse,
                             speaking = aiSpeaking,
@@ -321,7 +321,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel, navController: NavHostCo
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        HologramFace(
+                        JarvisCoreDisplay(
                             size = avatarSize,
                             pulse = pulse,
                             speaking = aiSpeaking,
@@ -455,7 +455,7 @@ private fun EmotionGlyph(modifier: Modifier = Modifier, emotion: KeuEmotion, pul
 }
 
 @Composable
-private fun HologramFace(
+private fun JarvisCoreDisplay(
     size: Dp,
     pulse: Float,
     speaking: Boolean,
@@ -466,33 +466,76 @@ private fun HologramFace(
     touchReaction: Int,
     onTouch: (Offset, Float, Float, Boolean) -> Unit,
 ) {
-    // Render the actual lightweight OpenGL 3D Keu hologram. The touch layer remains
-    // Compose-owned so drag, zoom, tap and double-tap controls continue to work.
-    Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { context -> KeuHologram3DView(context) },
-            update = { view ->
-                view.updateState(
-                    speaking = speaking,
-                    emotion = emotion.ordinal,
-                    pulse = pulse,
-                    gazeX = gazeX,
-                    gazeY = gazeY,
-                    touchReaction = touchReaction,
-                )
+    val active = if (muted) Color(0xFF66818D) else AiCyan
+    val secondary = if (muted) Color(0xFF344B59) else AiBlue
+    val intensity = if (speaking) 1f else pulse
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val cx = this.size.width / 2f
+            val cy = this.size.height / 2f
+            val radius = this.size.minDimension * 0.43f
+            val stroke = this.size.minDimension * 0.012f
+            val center = Offset(cx, cy)
+            drawCircle(secondary.copy(alpha = 0.16f), radius * 1.02f, center)
+            drawCircle(active.copy(alpha = 0.72f * intensity), radius, center, style = Stroke(stroke))
+            drawCircle(secondary.copy(alpha = 0.72f), radius * 0.82f, center, style = Stroke(stroke * 0.7f))
+            for (index in 0 until 60) {
+                val angle = Math.toRadians(index * 6.0 - 90.0)
+                val inner = radius * if (index % 5 == 0) 0.87f else 0.92f
+                val outer = radius * 0.98f
+                val x1 = cx + kotlin.math.cos(angle).toFloat() * inner
+                val y1 = cy + kotlin.math.sin(angle).toFloat() * inner
+                val x2 = cx + kotlin.math.cos(angle).toFloat() * outer
+                val y2 = cy + kotlin.math.sin(angle).toFloat() * outer
+                drawLine(active.copy(alpha = if (index % 5 == 0) 0.95f else 0.38f), Offset(x1, y1), Offset(x2, y2), stroke * 0.9f)
+            }
+            drawArc(active.copy(alpha = 0.95f), pulse * 360f, if (speaking) 112f else 76f, false,
+                Offset(cx - radius * 0.76f, cy - radius * 0.76f),
+                androidx.compose.ui.geometry.Size(radius * 1.52f, radius * 1.52f),
+                style = Stroke(stroke * 2f))
+            drawArc(secondary.copy(alpha = 0.9f), 180f + pulse * 210f, 48f, false,
+                Offset(cx - radius * 0.66f, cy - radius * 0.66f),
+                androidx.compose.ui.geometry.Size(radius * 1.32f, radius * 1.32f),
+                style = Stroke(stroke * 1.4f))
+            drawCircle(active.copy(alpha = 0.12f + intensity * 0.1f), radius * 0.47f, center)
+            drawCircle(active.copy(alpha = 0.8f), radius * 0.42f, center, style = Stroke(stroke))
+            val hex = Path()
+            for (index in 0 until 6) {
+                val angle = Math.toRadians(index * 60.0 - 30.0)
+                val point = Offset(cx + kotlin.math.cos(angle).toFloat() * radius * 0.30f,
+                    cy + kotlin.math.sin(angle).toFloat() * radius * 0.30f)
+                if (index == 0) hex.moveTo(point.x, point.y) else hex.lineTo(point.x, point.y)
+            }
+            hex.close()
+            drawPath(hex, active, style = Stroke(stroke * 1.5f))
+            drawCircle(active.copy(alpha = 0.9f), radius * (0.12f + intensity * 0.02f), center)
+            val dx = gazeX.coerceIn(-1f, 1f) * radius * 0.03f
+            val dy = gazeY.coerceIn(-1f, 1f) * radius * 0.03f
+            drawLine(active.copy(alpha = 0.5f), Offset(cx - radius * 0.55f, cy + dy), Offset(cx - radius * 0.42f, cy + dy), stroke)
+            drawLine(active.copy(alpha = 0.5f), Offset(cx + radius * 0.42f, cy + dy), Offset(cx + radius * 0.55f, cy + dy), stroke)
+            drawLine(active.copy(alpha = 0.5f), Offset(cx + dx, cy - radius * 0.55f), Offset(cx + dx, cy - radius * 0.42f), stroke)
+            drawLine(active.copy(alpha = 0.5f), Offset(cx + dx, cy + radius * 0.42f), Offset(cx + dx, cy + radius * 0.55f), stroke)
+        }
+        Text(
+            text = when {
+                muted -> "MUTED"
+                speaking -> "TRANSMIT"
+                emotion == KeuEmotion.LISTENING -> "LISTENING"
+                emotion == KeuEmotion.THINKING -> "PROCESSING"
+                else -> "J.A.R.V.I.S"
             },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = size * 0.08f),
+            color = active,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
         )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(size) {
-                    detectTapGestures(
-                        onTap = { onTouch(it, this.size.width.toFloat(), this.size.height.toFloat(), false) },
-                        onDoubleTap = { onTouch(it, this.size.width.toFloat(), this.size.height.toFloat(), true) },
-                    )
-                },
-        )
+        Box(Modifier.fillMaxSize().pointerInput(size) {
+            detectTapGestures(
+                onTap = { onTouch(it, this.size.width.toFloat(), this.size.height.toFloat(), false) },
+                onDoubleTap = { onTouch(it, this.size.width.toFloat(), this.size.height.toFloat(), true) },
+            )
+        })
     }
 }
 
