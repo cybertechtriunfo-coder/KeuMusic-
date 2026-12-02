@@ -239,14 +239,13 @@ fun KeuMusicAiConversation(
         }
     }
 
+    // Do not request microphone access while the hologram and greeting are mounting.
+    // The user starts hands-free listening explicitly from the hologram controls.
     LaunchedEffect(permissionGranted) {
-        if (permissionGranted) {
-            // Listening is started after the greeting has finished playing.
-            // This avoids loading Whisper at the same time as ElevenLabs/Piper TTS.
-            voiceStatus = "Microfone autorizado • preparando a saudação do Keu."
+        voiceStatus = if (permissionGranted) {
+            "Microfone autorizado • escuta será iniciada quando você tocar no controle de voz."
         } else {
-            voiceStatus = "Solicitando acesso ao microfone para iniciar a conversa por voz."
-            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            "KeuMusic pronto • toque no controle de voz para autorizar o microfone."
         }
     }
 
@@ -349,9 +348,14 @@ fun KeuMusicAiConversation(
             val onDone = {
                 // Start the large offline recognizer only after TTS playback ends.
                 // This serializes native speech models and reduces peak RAM usage.
-                if (permissionGranted) {
-                    handsFreeEnabled = true
-                    voiceStatus = "Saudação concluída • Keu está ativando a escuta offline."
+                // Keep startup lightweight. Whisper loads only after the user
+                // explicitly enables listening from the hologram controls.
+                handsFreeEnabled = false
+                voiceEngine.stop()
+                voiceStatus = if (permissionGranted) {
+                    "Saudação concluída • toque no controle de voz para iniciar a escuta offline."
+                } else {
+                    "Saudação concluída • Keu está pronto. Ative o microfone quando desejar."
                 }
                 // A user barge-in has already moved the session to COMMAND; do not
                 // overwrite that state when cancellation settles the old TTS job.
