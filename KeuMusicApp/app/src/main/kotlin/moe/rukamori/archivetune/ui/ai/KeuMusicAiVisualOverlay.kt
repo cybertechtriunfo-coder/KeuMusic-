@@ -235,26 +235,29 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
                             voiceStatus = "Conectando à voz oficial..."
                             val greeting = "Olá! Sou o KeuMusic, mas pode me chamar de Keu. Fui criado por Cleudeson Soares. Estou pronto para ajudar você a aproveitar sua música."
                             try {
-                                voiceStatus = "Conectando à voz oficial..."
-                                voiceEngine.speak(
-                                    text = greeting,
-                                    onStart = {
-                                        speaking = true
-                                        voiceStatus = "Keu está falando"
-                                    },
-                                    onDone = {
-                                        speaking = false
-                                        voiceStatus = "Voz oficial concluída"
-                                    },
-                                )
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (cloudError: Exception) {
-                                if (cloudError.message?.contains("HTTP 503") == true ||
-                                    cloudError.message?.contains("HTTP 502") == true ||
-                                    cloudError.message?.contains("HTTP 504") == true ||
-                                    cloudError.message?.contains("timeout", ignoreCase = true) == true
-                                ) {
+                                try {
+                                    voiceStatus = "Conectando à voz oficial..."
+                                    voiceEngine.speak(
+                                        text = greeting,
+                                        onStart = {
+                                            speaking = true
+                                            voiceStatus = "Keu está falando"
+                                        },
+                                        onDone = {
+                                            speaking = false
+                                            voiceStatus = "Voz oficial concluída"
+                                        },
+                                    )
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (cloudError: Exception) {
+                                    val retryOffline =
+                                        cloudError.message?.contains("HTTP 503") == true ||
+                                            cloudError.message?.contains("HTTP 502") == true ||
+                                            cloudError.message?.contains("HTTP 504") == true ||
+                                            cloudError.message?.contains("timeout", ignoreCase = true) == true
+                                    if (!retryOffline) throw cloudError
+
                                     voiceStatus = "Voz online indisponível • ativando voz masculina offline..."
                                     offlineVoiceEngine.initialize { message -> voiceStatus = message }
                                     offlineVoiceEngine.speak(
@@ -268,13 +271,13 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
                                             voiceStatus = "Voz masculina offline concluída"
                                         },
                                     )
-                                } else {
-                                    throw cloudError
                                 }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
                             } catch (error: Exception) {
                                 speaking = false
                                 voiceStatus = error.message?.take(120) ?: "Não foi possível reproduzir a voz."
-                            } finally {
+                            }                            } finally {
                                 speaking = false
                                 voiceJob = null
                             }
