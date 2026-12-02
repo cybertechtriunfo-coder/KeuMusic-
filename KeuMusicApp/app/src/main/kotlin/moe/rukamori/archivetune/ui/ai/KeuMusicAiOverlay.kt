@@ -119,12 +119,12 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel, navController: NavHostCo
         touchSequence++
     }
 
+    // Repeat the welcome on every fresh app launch so the user can verify
+    // that the JARVIS voice is actually working. Do not persist a "presented"
+    // flag before audio playback succeeds: a network/TTS failure must not
+    // permanently suppress the greeting on the next launch.
     LaunchedEffect(Unit) {
-        val preferences = context.getSharedPreferences("keumusic_ai_runtime", android.content.Context.MODE_PRIVATE)
-        if (!preferences.getBoolean("welcome_presented", false)) {
-            preferences.edit().putBoolean("welcome_presented", true).apply()
-            showIntro = true
-        }
+        showIntro = true
     }
 
     // The video player is hosted separately from navigation. Poll its actual active
