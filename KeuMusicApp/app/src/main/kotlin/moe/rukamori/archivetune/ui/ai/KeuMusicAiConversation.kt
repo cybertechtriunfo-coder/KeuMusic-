@@ -429,13 +429,13 @@ fun KeuMusicAiConversation(
                     "Pode responder falando. Depois, vamos conversar naturalmente, sem precisar tocar em botões nem repetir meu nome."
             onAssistantMessageChanged(welcome)
             addConversationLine("KeuMusic", welcome)
-            // The hologram boots first: a short original cybernetic sound plays
-            // locally, then the official KeuMusic welcome voice begins.
-            voiceStatus = "Inicializando o holograma KeuMusic..."
-            KeuHologramStartupSound.play(context)
+            // Keep startup free of native AudioTrack initialization. On some
+            // MIUI audio HALs, creating a static AudioTrack during first composition
+            // can terminate the process before the welcome TTS is started.
+            // The spoken greeting remains enabled and uses the official ElevenLabs path.
+            voiceStatus = "Holograma pronto • iniciando as boas-vindas do Keu."
             pendingSpeechUseSystemTts = false
             pendingSpeech = welcome
-            voiceStatus = "Holograma pronto • iniciando as boas-vindas do Keu."
         }
     }
 
