@@ -397,6 +397,14 @@ fun KeuMusicAiConversation(
                 } catch (cancelled: CancellationException) {
                     onDone()
                     throw cancelled
+                } catch (fallbackError: LinkageError) {
+                    // Native ONNX/sherpa initialization can fail with UnsatisfiedLinkError
+                    // or another LinkageError. Exception does not catch Error subclasses;
+                    // letting this escape a Compose coroutine can terminate the app.
+                    onDone()
+                    val detail = fallbackError.message.orEmpty().take(100)
+                    voiceStatus = "Motor de voz offline indisponível neste aparelho: ${detail.ifBlank { "falha ao carregar a biblioteca nativa" }}"
+                    onAssistantMessageChanged("Não consegui iniciar a voz offline agora. A resposta ficou registrada na conversa.")
                 } catch (fallbackError: Exception) {
                     onDone()
                     val offlineDetail = fallbackError.message.orEmpty().take(100)
