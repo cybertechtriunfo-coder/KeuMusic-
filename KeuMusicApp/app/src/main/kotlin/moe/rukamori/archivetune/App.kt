@@ -107,7 +107,8 @@ class App :
 
         initializeCriticalSync()
         initializeDeferredAsync()
-        prepareKeuMusicVoiceAssets()
+        // Bundled Whisper/Piper assets stay dormant during the clean AI rebuild.
+        // Their preparation will be reintroduced behind explicit user activation.
     }
 
     /**
