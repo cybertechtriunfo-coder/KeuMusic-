@@ -277,7 +277,7 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
                             } catch (error: Exception) {
                                 speaking = false
                                 voiceStatus = error.message?.take(120) ?: "Não foi possível reproduzir a voz."
-                            }                            } finally {
+                            } finally {
                                 speaking = false
                                 voiceJob = null
                             }
