@@ -8,7 +8,7 @@ package moe.rukamori.archivetune.ui.ai.jarvis
 import java.text.Normalizer
 import java.util.Locale
 
-/** IAoff-inspired conversation/command modes, expanded for KeuMusic features. */
+/** IAoff-inspired command modes, expanded for KeuMusic features. */
 enum class KeuCommandGroup {
     CONVERSATION,
     PLAYBACK,
@@ -24,6 +24,7 @@ enum class KeuCommandIntent {
     ENTER_CONVERSATION,
     ENTER_COMMANDS,
     PLAY,
+    PLAY_REQUESTED_TRACK,
     PAUSE,
     RESUME,
     NEXT,
@@ -33,20 +34,27 @@ enum class KeuCommandIntent {
     OPEN_RADIO,
     NEXT_STATION,
     OPEN_VIDEO,
+    OPEN_EXPLORE,
+    OPEN_SEARCH,
     APP_HELP,
     GOODBYE,
     UNKNOWN,
 }
 
+/**
+ * A safe routing result. The router never executes an Android action itself.
+ * requestedTrack is populated only for an explicit "play <track>" utterance.
+ */
 data class KeuRoutedCommand(
     val group: KeuCommandGroup,
     val intent: KeuCommandIntent,
+    val requestedTrack: String? = null,
+    val wakeWordDetected: Boolean = false,
 )
 
 /**
- * Classifies short utterances into the active command group.
- * It deliberately returns intents only: Android player/navigation callbacks
- * remain the only code allowed to execute app actions.
+ * Routes natural short utterances into a small active command group.
+ * Player/navigation callbacks remain the only code allowed to execute app actions.
  */
 class KeuCommandGroups(
     initialGroup: KeuCommandGroup = KeuCommandGroup.CONVERSATION,
@@ -59,71 +67,130 @@ class KeuCommandGroups(
     }
 
     fun route(raw: String): KeuRoutedCommand {
-        val text = normalize(raw)
-        val intent = when (text) {
-            "conversar", "modo conversa", "vamos conversar" -> {
+        val normalized = normalize(raw)
+        val wakeWordDetected = hasWakeWord(normalized)
+        val text = stripWakeWord(normalized)
+        if (text.isBlank()) {
+            return KeuRoutedCommand(activeGroup, KeuCommandIntent.UNKNOWN, wakeWordDetected = wakeWordDetected)
+        }
+
+        val requestedTrack = extractRequestedTrack(text)
+        val intent = when {
+            isGoodbye(text) -> KeuCommandIntent.GOODBYE
+            isConversationMode(text) -> {
                 activeGroup = KeuCommandGroup.CONVERSATION
                 KeuCommandIntent.ENTER_CONVERSATION
             }
-            "comando", "comandos", "modo comandos" -> {
+            isCommandMode(text) -> {
                 activeGroup = KeuCommandGroup.PLAYBACK
                 KeuCommandIntent.ENTER_COMMANDS
             }
-            "tchau", "desativar escuta", "parar de ouvir" -> KeuCommandIntent.GOODBYE
-            "oi", "ola", "e ai", "bom dia", "boa tarde", "boa noite" -> KeuCommandIntent.GREETING
-            "sim" -> KeuCommandIntent.CONFIRM
-            "nao" -> KeuCommandIntent.DENY
+            isGreeting(text) -> KeuCommandIntent.GREETING
+            text == "sim" || text.startsWith("sim ") -> KeuCommandIntent.CONFIRM
+            text == "nao" || text.startsWith("nao ") -> KeuCommandIntent.DENY
+            requestedTrack != null -> KeuCommandIntent.PLAY_REQUESTED_TRACK
             else -> classifyActiveGroup(text)
         }
-        return KeuRoutedCommand(activeGroup, intent)
+        return KeuRoutedCommand(
+            group = activeGroup,
+            intent = intent,
+            requestedTrack = requestedTrack.takeIf { intent == KeuCommandIntent.PLAY_REQUESTED_TRACK },
+            wakeWordDetected = wakeWordDetected,
+        )
     }
 
     private fun classifyActiveGroup(text: String): KeuCommandIntent = when (activeGroup) {
-        KeuCommandGroup.CONVERSATION -> KeuCommandIntent.UNKNOWN
-        KeuCommandGroup.PLAYBACK -> when {
-            text in setOf("tocar", "tocar musica", "reproduzir", "play") -> KeuCommandIntent.PLAY
-            text in setOf("pausar", "pausa", "pause") -> KeuCommandIntent.PAUSE
-            text in setOf("continuar", "retomar", "despausar") -> KeuCommandIntent.RESUME
-            text in setOf("proxima", "proxima musica", "pular") -> KeuCommandIntent.NEXT
-            text in setOf("anterior", "musica anterior", "voltar musica") -> KeuCommandIntent.PREVIOUS
-            text in setOf("aumentar volume", "volume mais", "mais alto") -> KeuCommandIntent.VOLUME_UP
-            text in setOf("diminuir volume", "volume menos", "mais baixo") -> KeuCommandIntent.VOLUME_DOWN
-            text in setOf("radio", "abrir radio", "tocar radio") -> {
-                activeGroup = KeuCommandGroup.RADIO
-                KeuCommandIntent.OPEN_RADIO
-            }
-            text in setOf("video", "videos", "keu tube", "abrir keu tube") -> {
-                activeGroup = KeuCommandGroup.VIDEO
-                KeuCommandIntent.OPEN_VIDEO
-            }
-            text in setOf("ajuda", "o que voce faz", "como usar") -> {
+        KeuCommandGroup.CONVERSATION -> when {
+            containsAny(text, "abrir explorar", "abre explorar", "ir para explorar") -> KeuCommandIntent.OPEN_EXPLORE
+            containsAny(text, "abrir busca", "abrir pesquisa", "pesquisar musica", "buscar musica") -> KeuCommandIntent.OPEN_SEARCH
+            containsAny(text, "ajuda", "o que voce faz", "como usar", "quais comandos") -> {
                 activeGroup = KeuCommandGroup.APP_HELP
                 KeuCommandIntent.APP_HELP
             }
             else -> KeuCommandIntent.UNKNOWN
         }
-        KeuCommandGroup.RADIO -> when (text) {
-            "proxima", "proxima estacao", "outra radio" -> KeuCommandIntent.NEXT_STATION
-            "musica", "voltar comandos", "modo comandos" -> {
+
+        KeuCommandGroup.PLAYBACK -> when {
+            containsAny(text, "aumentar volume", "aumenta o volume", "volume mais", "mais alto", "som mais alto") -> KeuCommandIntent.VOLUME_UP
+            containsAny(text, "diminuir volume", "diminui o volume", "volume menos", "mais baixo", "som mais baixo") -> KeuCommandIntent.VOLUME_DOWN
+            containsAny(text, "pausar", "pausa", "pause", "parar musica", "para a musica") -> KeuCommandIntent.PAUSE
+            containsAny(text, "continuar", "retomar", "despausar", "voltar a tocar", "continue tocando") -> KeuCommandIntent.RESUME
+            containsAny(text, "proxima musica", "pular musica", "passar musica", "pula essa", "passa essa", "proxima") -> KeuCommandIntent.NEXT
+            containsAny(text, "musica anterior", "voltar musica", "volta uma musica", "anterior") -> KeuCommandIntent.PREVIOUS
+            containsAny(text, "tocar musica", "tocar", "reproduzir", "dar play", "play", "começar musica", "comecar musica") -> KeuCommandIntent.PLAY
+            containsAny(text, "abrir radio", "tocar radio", "ir para radio", "radio") -> {
+                activeGroup = KeuCommandGroup.RADIO
+                KeuCommandIntent.OPEN_RADIO
+            }
+            containsAny(text, "abrir keu tube", "abrir video", "abrir videos", "ir para videos", "keu tube") -> {
+                activeGroup = KeuCommandGroup.VIDEO
+                KeuCommandIntent.OPEN_VIDEO
+            }
+            containsAny(text, "abrir explorar", "abre explorar", "ir para explorar") -> KeuCommandIntent.OPEN_EXPLORE
+            containsAny(text, "abrir busca", "abrir pesquisa", "pesquisar musica", "buscar musica") -> KeuCommandIntent.OPEN_SEARCH
+            containsAny(text, "ajuda", "o que voce faz", "como usar", "quais comandos") -> {
+                activeGroup = KeuCommandGroup.APP_HELP
+                KeuCommandIntent.APP_HELP
+            }
+            else -> KeuCommandIntent.UNKNOWN
+        }
+
+        KeuCommandGroup.RADIO -> when {
+            containsAny(text, "proxima estacao", "outra radio", "proxima radio", "proxima") -> KeuCommandIntent.NEXT_STATION
+            containsAny(text, "voltar comandos", "modo comandos", "musica", "voltar para musica") -> {
                 activeGroup = KeuCommandGroup.PLAYBACK
                 KeuCommandIntent.ENTER_COMMANDS
             }
             else -> KeuCommandIntent.UNKNOWN
         }
-        KeuCommandGroup.VIDEO -> when (text) {
-            "voltar comandos", "modo comandos", "musica" -> {
+
+        KeuCommandGroup.VIDEO -> when {
+            containsAny(text, "voltar comandos", "modo comandos", "musica", "voltar para musica") -> {
                 activeGroup = KeuCommandGroup.PLAYBACK
                 KeuCommandIntent.ENTER_COMMANDS
             }
             else -> KeuCommandIntent.UNKNOWN
         }
-        KeuCommandGroup.APP_HELP -> when (text) {
-            "voltar comandos", "modo comandos", "musica" -> {
+
+        KeuCommandGroup.APP_HELP -> when {
+            containsAny(text, "voltar comandos", "modo comandos", "musica", "voltar para musica") -> {
                 activeGroup = KeuCommandGroup.PLAYBACK
                 KeuCommandIntent.ENTER_COMMANDS
             }
             else -> KeuCommandIntent.UNKNOWN
         }
+    }
+
+    private fun extractRequestedTrack(text: String): String? {
+        val prefixes = listOf("toca a musica ", "tocar a musica ", "toca musica ", "tocar musica ", "toque ")
+        val prefix = prefixes.firstOrNull { text.startsWith(it) } ?: return null
+        return text.removePrefix(prefix).trim().takeIf { it.length >= 2 }
+    }
+
+    private fun isGoodbye(text: String) =
+        text in setOf("tchau", "desativar escuta", "parar de ouvir", "pode descansar", "ate mais")
+
+    private fun isConversationMode(text: String) =
+        text in setOf("conversar", "modo conversa", "vamos conversar", "entrar em conversa")
+
+    private fun isCommandMode(text: String) =
+        text in setOf("comando", "comandos", "modo comandos", "modo musica", "entrar nos comandos")
+
+    private fun isGreeting(text: String) =
+        text in setOf("oi", "ola", "e ai", "bom dia", "boa tarde", "boa noite", "tudo bem")
+
+    private fun containsAny(text: String, vararg phrases: String): Boolean =
+        phrases.any { phrase -> text == phrase || text.contains(" $phrase ") || text.startsWith("$phrase ") || text.endsWith(" $phrase") }
+
+    private fun hasWakeWord(text: String): Boolean =
+        text == "keu" || text == "keumusic" ||
+            text.startsWith("keu ") || text.startsWith("keumusic ")
+
+    private fun stripWakeWord(text: String): String = when {
+        text == "keu" || text == "keumusic" -> ""
+        text.startsWith("keumusic ") -> text.removePrefix("keumusic ").trim()
+        text.startsWith("keu ") -> text.removePrefix("keu ").trim()
+        else -> text
     }
 
     private fun normalize(value: String): String =
