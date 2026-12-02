@@ -220,7 +220,6 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
                         voiceJob?.cancel()
                         voiceJob = null
                         voiceEngine.stop()
-                        offlineVoiceEngine.stop()
                         speaking = false
                         voiceStatus = "Voz interrompida"
                     } else {
