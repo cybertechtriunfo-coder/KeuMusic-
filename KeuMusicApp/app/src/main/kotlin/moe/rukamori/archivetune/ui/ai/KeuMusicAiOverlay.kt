@@ -269,19 +269,49 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel, navController: NavHostCo
                             MiniControl("⌄") { expanded = false }
                             MiniControl("×") { dismissed = true; expanded = false }
                         }
-                        JarvisCoreDisplay(
-                            size = (154f * avatarScale).dp,
-                            pulse = pulse,
-                            speaking = aiSpeaking,
-                            muted = voiceMuted,
-                            emotion = emotion,
-                            gazeX = gazeX,
-                            gazeY = gazeY,
-                            touchReaction = touchReaction,
-                            onTouch = { position, width, height, doubleTap ->
-                                reactToAvatarTouch(position, width, height, doubleTap)
-                            },
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size((154f * avatarScale).dp)
+                                .pointerInput(avatarScale, voiceMuted) {
+                                    detectTapGestures(
+                                        onTap = {
+                                            reactToAvatarTouch(
+                                                Offset(it.x, it.y),
+                                                size.width.toFloat(),
+                                                size.height.toFloat(),
+                                            )
+                                        },
+                                        onDoubleTap = {
+                                            reactToAvatarTouch(
+                                                Offset(it.x, it.y),
+                                                size.width.toFloat(),
+                                                size.height.toFloat(),
+                                                true,
+                                            )
+                                        },
+                                    )
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            // Use the exact approved robot artwork in both compact and expanded
+                            // modes. The previous expanded-only JarvisCoreDisplay drew a
+                            // blue circular HUD, making the approved character disappear.
+                            KeuRobotAvatar(
+                                size = (154f * avatarScale).dp,
+                                pulse = pulse,
+                                speaking = aiSpeaking,
+                                muted = voiceMuted,
+                                listening = voiceListening,
+                                emotion = when (emotion) {
+                                    KeuEmotion.HAPPY -> 1
+                                    KeuEmotion.THINKING -> 2
+                                    KeuEmotion.LISTENING -> 3
+                                    KeuEmotion.SAD -> 5
+                                    KeuEmotion.ANGRY -> 6
+                                    else -> 0
+                                },
+                            )
+                        }
                         if (controlsVisible) {
                             Text(
                                 text = voiceStatus,
