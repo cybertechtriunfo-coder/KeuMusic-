@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -211,14 +212,30 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 contentAlignment = Alignment.Center,
             ) {
-                // Use the approved white robot artwork instead of the legacy blue 3D human.
-                KeuRobotAvatar(
-                    size = if (expanded) 150.dp else 96.dp,
-                    speaking = speaking,
-                    muted = false,
-                    listening = false,
-                    emotion = if (speaking) 1 else 0,
-                    pulse = pulse,
+                // Mount the native OpenGL hologram only while this preview is visible.
+                // If Android cannot create the GL surface, keep the app usable with a text fallback.
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { viewContext ->
+                        runCatching { KeuHologram3DView(viewContext) }.getOrElse {
+                            android.widget.TextView(viewContext).apply {
+                                text = "Keu IA"
+                                gravity = android.view.Gravity.CENTER
+                                setTextColor(android.graphics.Color.WHITE)
+                                textSize = 14f
+                            }
+                        }
+                    },
+                    update = { view ->
+                        (view as? KeuHologram3DView)?.updateState(
+                            speaking = speaking,
+                            emotion = if (speaking) 1 else 0,
+                            pulse = pulse,
+                            gazeX = 0f,
+                            gazeY = 0f,
+                            touchReaction = 0,
+                        )
+                    },
                 )
             }
 
