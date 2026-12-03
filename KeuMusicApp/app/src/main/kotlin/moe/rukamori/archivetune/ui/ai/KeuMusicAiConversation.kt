@@ -109,7 +109,7 @@ fun KeuMusicAiConversation(
     val conversation = remember {
         val restored = if (memoryEnabled) KeuConversationMemory.load(context) else emptyList()
         mutableStateListOf<KeuMusicAiLine>().apply {
-            if (restored.isEmpty()) add(KeuMusicAiLine("KeuMusic", "Olá! Eu sou o KeuMusic AI. Quando você me chamar, vou responder por voz."))
+            if (restored.isEmpty()) add(KeuMusicAiLine("Keu IA", "Olá! Eu sou a Keu IA. Quando você me chamar, vou responder por voz."))
             else restored.forEach { add(KeuMusicAiLine(it.author, it.message)) }
         }
     }
@@ -308,7 +308,7 @@ fun KeuMusicAiConversation(
     }
     fun speak(answer: String) {
         onAssistantMessageChanged(answer)
-        addConversationLine("KeuMusic", answer)
+        addConversationLine("Keu IA", answer)
         if (voiceMuted) {
             voiceStatus = "Voz silenciada no holograma. Toque duas vezes no rosto para reativar."
         } else {
@@ -328,7 +328,7 @@ fun KeuMusicAiConversation(
                     "dentro do KeuMusic. Primeiro, quero conhecer você: como posso chamar você? " +
                     "Pode responder falando. Depois, vamos conversar naturalmente, sem precisar tocar em botões nem repetir meu nome."
             onAssistantMessageChanged(welcome)
-            addConversationLine("KeuMusic", welcome)
+            addConversationLine("Keu IA", welcome)
             // Keep startup free of native AudioTrack initialization. On some
             // MIUI audio HALs, creating a static AudioTrack during first composition
             // can terminate the process before the welcome TTS is started.
