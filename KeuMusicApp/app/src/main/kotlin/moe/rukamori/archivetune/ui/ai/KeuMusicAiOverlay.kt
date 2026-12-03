@@ -120,7 +120,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel, navController: NavHostCo
     }
 
     // Repeat the welcome on every fresh app launch so the user can verify
-    // that the JARVIS voice is actually working. Do not persist a "presented"
+    // that the Keu IA voice is actually working. Do not persist a "presented"
     // flag before audio playback succeeds: a network/TTS failure must not
     // permanently suppress the greeting on the next launch.
     LaunchedEffect(Unit) {
@@ -259,7 +259,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel, navController: NavHostCo
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "J.A.R.V.I.S  •  KEUMUSIC",
+                                "KEU IA  •  KEUMUSIC",
                                 modifier = Modifier.weight(1f),
                                 color = AiCyan,
                                 style = MaterialTheme.typography.labelLarge,
@@ -294,7 +294,7 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel, navController: NavHostCo
                             contentAlignment = Alignment.Center,
                         ) {
                             // Use the exact approved robot artwork in both compact and expanded
-                            // modes. The previous expanded-only JarvisCoreDisplay drew a
+                            // modes. The previous expanded-only core display drew a
                             // blue circular HUD, making the approved character disappear.
                             KeuRobotAvatar(
                                 size = (154f * avatarScale).dp,
