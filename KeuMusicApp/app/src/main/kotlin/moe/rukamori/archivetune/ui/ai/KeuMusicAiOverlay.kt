@@ -318,21 +318,35 @@ fun KeuMusicAiOverlay(playerViewModel: PlayerViewModel, navController: NavHostCo
                                     avatarY = ((if (avatarY.isNaN()) startY else avatarY) + pan.y)
                                         .coerceIn(0f, (maxHeightPx - avatarSizePx).coerceAtLeast(0f))
                                 }
+                            }
+                            .pointerInput(avatarSize, voiceMuted) {
+                                detectTapGestures(
+                                    onTap = { controlsVisible = !controlsVisible },
+                                    onDoubleTap = {
+                                        reactToAvatarTouch(
+                                            Offset(size.width / 2f, size.height / 2f),
+                                            size.width.toFloat(),
+                                            size.height.toFloat(),
+                                            true,
+                                        )
+                                    },
+                                )
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        JarvisCoreDisplay(
+                        KeuRobotAvatar(
                             size = avatarSize,
                             pulse = pulse,
                             speaking = aiSpeaking,
                             muted = voiceMuted,
-                            emotion = emotion,
-                            gazeX = gazeX,
-                            gazeY = gazeY,
-                            touchReaction = touchReaction,
-                            onTouch = { position, width, height, doubleTap ->
-                                if (doubleTap) reactToAvatarTouch(position, width, height, true)
-                                else controlsVisible = !controlsVisible
+                            listening = voiceListening,
+                            emotion = when (emotion) {
+                                KeuEmotion.HAPPY -> 1
+                                KeuEmotion.THINKING -> 2
+                                KeuEmotion.LISTENING -> 3
+                                KeuEmotion.SAD -> 5
+                                KeuEmotion.ANGRY -> 6
+                                else -> 0
                             },
                         )
                     }
