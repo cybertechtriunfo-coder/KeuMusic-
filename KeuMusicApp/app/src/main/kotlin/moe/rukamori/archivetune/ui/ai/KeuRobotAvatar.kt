@@ -64,7 +64,17 @@ internal fun KeuRobotAvatar(size: Dp, speaking: Boolean, muted: Boolean, listeni
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val radius = minOf(this.size.width, this.size.height) * 0.49f
-            val glowAlpha = 0.12f + pulse.coerceIn(0f, 1f) * 0.24f
+            // The approved robot artwork stays untouched and transparent. Only a soft
+            // light bloom is drawn behind it; no circular HUD/ring is added around it.
+            val activityBoost = when {
+                muted -> 0.04f
+                speaking -> 0.34f
+                listening -> 0.27f
+                else -> 0.16f
+            }
+            val emotionBoost = if (emotion == 1 || emotion == 3) 0.06f else 0f
+            val glowAlpha = (0.06f + pulse.coerceIn(0f, 1f) * activityBoost + emotionBoost)
+                .coerceIn(0.04f, 0.48f)
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(Color(0xFF00D9FF).copy(alpha = glowAlpha), Color.Transparent),
@@ -73,12 +83,6 @@ internal fun KeuRobotAvatar(size: Dp, speaking: Boolean, muted: Boolean, listeni
                 ),
                 radius = radius,
                 center = center,
-            )
-            drawCircle(
-                color = Color(0xFF55E9FF).copy(alpha = 0.20f + pulse.coerceIn(0f, 1f) * 0.30f),
-                radius = radius * 0.95f,
-                center = center,
-                style = Stroke(width = 1.2f),
             )
         }
         if (image != null) {
