@@ -58,6 +58,7 @@ import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.constants.KeuMusicAiVisualEnabledKey
 import moe.rukamori.archivetune.ui.PlayerViewModel
 import moe.rukamori.archivetune.ui.ai.engine.KeuElevenLabsTtsEngine
+import moe.rukamori.archivetune.ui.ai.engine.KeuOfflineTtsEngine
 import moe.rukamori.archivetune.utils.dataStore
 import kotlin.math.roundToInt
 
@@ -95,10 +96,12 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
     var voiceStatus by rememberSaveable { mutableStateOf("Voz pronta para teste") }
     val scope = rememberCoroutineScope()
     val voiceEngine = remember(context) { KeuElevenLabsTtsEngine(context.applicationContext) }
+    val offlineVoiceEngine = remember(context) { KeuOfflineTtsEngine(context.applicationContext) }
 
-    DisposableEffect(voiceEngine) {
+    DisposableEffect(voiceEngine, offlineVoiceEngine) {
         onDispose {
             voiceEngine.stop()
+            offlineVoiceEngine.release()
         }
     }
 
@@ -226,23 +229,42 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
                         voiceJob = scope.launch {
                             voiceStatus = "Conectando à voz oficial..."
                             val greeting = "Olá! Sou o KeuMusic, mas pode me chamar de Keu. Fui criado por Cleudeson Soares. Estou pronto para ajudar você a aproveitar sua música."
+                            val onVoiceStart = {
+                                speaking = true
+                                voiceStatus = "Keu está falando"
+                            }
+                            val onVoiceDone = {
+                                speaking = false
+                                voiceStatus = "Resposta de voz concluída"
+                            }
                             try {
                                 voiceEngine.speak(
                                     text = greeting,
-                                    onStart = {
-                                        speaking = true
-                                        voiceStatus = "Keu está falando"
-                                    },
+                                    onStart = onVoiceStart,
                                     onDone = {
-                                        speaking = false
+                                        onVoiceDone()
                                         voiceStatus = "Voz oficial concluída"
                                     },
                                 )
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
-                            } catch (error: Exception) {
-                                speaking = false
-                                voiceStatus = error.message?.take(120) ?: "Não foi possível reproduzir a voz."
+                            } catch (cloudError: Exception) {
+                                voiceStatus = "Voz online indisponível • preparando alternativa offline..."
+                                try {
+                                    offlineVoiceEngine.initialize { status -> voiceStatus = status }
+                                    offlineVoiceEngine.speak(
+                                        text = greeting,
+                                        onStart = onVoiceStart,
+                                        onDone = onVoiceDone,
+                                    )
+                                    voiceStatus = "Keu falando • voz masculina offline pt-BR"
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (offlineError: Throwable) {
+                                    speaking = false
+                                    val detail = (offlineError.message ?: offlineError.javaClass.simpleName).take(105)
+                                    voiceStatus = "Voz indisponível: $detail"
+                                }
                             } finally {
                                 speaking = false
                                 voiceJob = null
