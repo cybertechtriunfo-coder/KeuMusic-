@@ -406,14 +406,13 @@ fun KeuMusicAiConversation(
             command.contains("o que posso fazer") || command.contains("o que voce faz") ||
                 command.contains("o que tem no aplicativo") || command.contains("quais recursos") ||
                 command == "ajuda" || command.contains("me ajuda") -> {
-                speak("Conheço as principais áreas do KeuMusic: Início e Explorar, busca, biblioteca, músicas locais, playlists, álbuns, rádio KeuMusic Top, Keu Tube, Keu TV 90, gêneros e humores, lançamentos, charts, notícias, histórico, estatísticas, conta e configurações. Também posso controlar a reprodução. Diga, por exemplo, abrir biblioteca ou tocar uma música.")
+                speak("Conheço as principais áreas do KeuMusic: Início e Explorar, busca, biblioteca, músicas locais, playlists, álbuns, Rádio KeuMusic Top, Keu Tube, gêneros e humores, lançamentos, charts, notícias, histórico, estatísticas, conta e configurações. Também posso controlar a reprodução. Diga, por exemplo, abrir biblioteca, abrir rádio ou tocar uma música.")
             }
             command.contains("abrir") || command.startsWith("ir para ") ||
                 command.startsWith("ir pra ") || command.startsWith("entrar em ") ||
                 command.startsWith("mostrar ") || command.startsWith("acessar ") -> {
                 val destination = when {
                     command.contains("keu tube") || command.contains("keutub") || command.contains("videos") || command.contains("vídeos") -> "keutub" to "Keu Tube"
-                    command.contains("keu tv") || command.contains("keutv") || command.contains("tv 90") || command.contains("televisao") || command.contains("televisão") -> "keutv90" to "Keu TV 90"
                     command.contains("radio") || command.contains("emissora") -> "radio_keumusic_top" to "Rádio KeuMusic Top"
                     command.contains("biblioteca") || command.contains("playlist") || command.contains("album") || command.contains("álbum") || command.contains("colecao") || command.contains("coleção") -> "library" to "Biblioteca"
                     command.contains("musicas locais") || command.contains("músicas locais") || command.contains("arquivos locais") -> "local_songs" to "Músicas locais"
@@ -430,7 +429,7 @@ fun KeuMusicAiConversation(
                     else -> null
                 }
                 if (destination == null) {
-                    speak("Ainda não identifiquei essa área. Posso abrir Início, Busca, Biblioteca, Rádio, Keu Tube, Keu TV 90, Histórico, Notícias ou Configurações.")
+                    speak("Ainda não identifiquei essa área. Posso abrir Início, Busca, Biblioteca, Rádio KeuMusic Top, Keu Tube, Histórico, Notícias ou Configurações.")
                 } else {
                     onNavigate(destination.first)
                     showMusicAction("Abrindo ${destination.second}.")
