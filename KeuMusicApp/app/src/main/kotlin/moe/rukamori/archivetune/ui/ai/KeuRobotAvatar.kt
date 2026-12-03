@@ -27,10 +27,13 @@ import androidx.compose.ui.unit.Dp
 @Composable
 internal fun KeuRobotAvatar(size: Dp, speaking: Boolean, muted: Boolean, listening: Boolean, emotion: Int, pulse: Float) {
     val context = LocalContext.current
+    // A missing or damaged optional artwork must never crash the whole app.
     val image = remember(context) {
-        context.assets.open("keu_robot_approved.webp").use { stream ->
-            BitmapFactory.decodeStream(stream)?.asImageBitmap()
-        }
+        runCatching {
+            context.assets.open("keu_robot_approved.webp").use { stream ->
+                BitmapFactory.decodeStream(stream)?.asImageBitmap()
+            }
+        }.getOrNull()
     }
     val transition = rememberInfiniteTransition(label = "keuRobotMotion")
     val bob by transition.animateFloat(
