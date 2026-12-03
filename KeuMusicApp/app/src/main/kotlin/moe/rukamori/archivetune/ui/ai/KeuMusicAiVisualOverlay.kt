@@ -95,13 +95,18 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
     var voiceJob by remember { mutableStateOf<Job?>(null) }
     var voiceStatus by rememberSaveable { mutableStateOf("Voz pronta para teste") }
     val scope = rememberCoroutineScope()
-    val voiceEngine = remember(context) { KeuElevenLabsTtsEngine(context.applicationContext) }
-    val offlineVoiceEngine = remember(context) { KeuOfflineTtsEngine(context.applicationContext) }
+    // Keep hologram startup visual-only. Construct audio engines only after an explicit voice test.
+    val voiceEngine = remember(context) {
+        lazy(LazyThreadSafetyMode.NONE) { KeuElevenLabsTtsEngine(context.applicationContext) }
+    }
+    val offlineVoiceEngine = remember(context) {
+        lazy(LazyThreadSafetyMode.NONE) { KeuOfflineTtsEngine(context.applicationContext) }
+    }
 
-    DisposableEffect(voiceEngine, offlineVoiceEngine) {
+    DisposableEffect(Unit) {
         onDispose {
-            voiceEngine.stop()
-            offlineVoiceEngine.release()
+            if (voiceEngine.isInitialized()) voiceEngine.value.stop()
+            if (offlineVoiceEngine.isInitialized()) offlineVoiceEngine.value.release()
         }
     }
 
@@ -111,7 +116,7 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
             if (videoPlaybackActive && (speaking || voiceJob?.isActive == true)) {
                 voiceJob?.cancel()
                 voiceJob = null
-                voiceEngine.stop()
+                if (voiceEngine.isInitialized()) voiceEngine.value.stop()
                 speaking = false
                 voiceStatus = "Voz pausada durante vídeo"
             }
@@ -222,7 +227,7 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
                     if (speaking || voiceJob?.isActive == true) {
                         voiceJob?.cancel()
                         voiceJob = null
-                        voiceEngine.stop()
+                        if (voiceEngine.isInitialized()) voiceEngine.value.stop()
                         speaking = false
                         voiceStatus = "Voz interrompida"
                     } else {
@@ -238,7 +243,7 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
                                 voiceStatus = "Resposta de voz concluída"
                             }
                             try {
-                                voiceEngine.speak(
+                                voiceEngine.value.speak(
                                     text = greeting,
                                     onStart = onVoiceStart,
                                     onDone = {
@@ -251,8 +256,8 @@ private fun KeuMusicAiVisualOverlay(playerViewModel: PlayerViewModel) {
                             } catch (cloudError: Exception) {
                                 voiceStatus = "Voz online indisponível • preparando alternativa offline..."
                                 try {
-                                    offlineVoiceEngine.initialize { status -> voiceStatus = status }
-                                    offlineVoiceEngine.speak(
+                                    offlineVoiceEngine.value.initialize { status -> voiceStatus = status }
+                                    offlineVoiceEngine.value.speak(
                                         text = greeting,
                                         onStart = onVoiceStart,
                                         onDone = onVoiceDone,
