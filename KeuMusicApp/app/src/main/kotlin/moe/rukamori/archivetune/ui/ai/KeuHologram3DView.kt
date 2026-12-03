@@ -45,7 +45,11 @@ internal class KeuHologram3DView(context: Context) : GLSurfaceView(context) {
 
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
-        if (visibility == View.VISIBLE) onResume() else onPause()
+        // MIUI may deliver repeated visibility callbacks; lifecycle failures must
+        // never propagate into the host music application.
+        runCatching {
+            if (visibility == View.VISIBLE) onResume() else onPause()
+        }
     }
 }
 
@@ -56,6 +60,7 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
     @Volatile private var targetGazeX = 0f
     @Volatile private var targetGazeY = 0f
     @Volatile private var touchReaction = 0
+    @Volatile private var rendererAvailable = true
 
     private var program = 0
     private var positionHandle = 0
@@ -80,16 +85,19 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        GLES20.glClearColor(0f, 0f, 0f, 0f)
-        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
-        GLES20.glEnable(GLES20.GL_BLEND)
-        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
-        program = createProgram(VERTEX_SHADER, FRAGMENT_SHADER)
-        positionHandle = GLES20.glGetAttribLocation(program, "aPosition")
-        mvpHandle = GLES20.glGetUniformLocation(program, "uMvp")
-        colorHandle = GLES20.glGetUniformLocation(program, "uColor")
-        alphaHandle = GLES20.glGetUniformLocation(program, "uAlpha")
-        sphere = createSphere(24, 32)
+        rendererAvailable = runCatching {
+            GLES20.glClearColor(0f, 0f, 0f, 0f)
+            GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+            GLES20.glEnable(GLES20.GL_BLEND)
+            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+            program = createProgram(VERTEX_SHADER, FRAGMENT_SHADER)
+            positionHandle = GLES20.glGetAttribLocation(program, "aPosition")
+            mvpHandle = GLES20.glGetUniformLocation(program, "uMvp")
+            colorHandle = GLES20.glGetUniformLocation(program, "uColor")
+            alphaHandle = GLES20.glGetUniformLocation(program, "uAlpha")
+            sphere = createSphere(24, 32)
+            program != 0 && sphere != null
+        }.getOrDefault(false)
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -107,9 +115,10 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
     }
 
     override fun onDrawFrame(gl: GL10?) {
-        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
-        if (program == 0 || sphere == null) return
-        GLES20.glUseProgram(program)
+        runCatching {
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+            if (!rendererAvailable || program == 0 || sphere == null) return
+            GLES20.glUseProgram(program)
         val seconds = android.os.SystemClock.uptimeMillis() / 1000f
         val gazeX = targetGazeX
         val gazeY = targetGazeY
@@ -216,7 +225,10 @@ private class KeuHologram3DRenderer : GLSurfaceView.Renderer {
             else -> 0.42f + 0.18f * sin(seconds * 1.8f)
         }
         drawSphere(0f, -0.92f, 0.34f, 0.018f, 0.018f, 0.012f, 0.24f, 0.94f, 1f, beaconAlpha)
-
+        }.onFailure {
+            // A driver/shader failure disables only the hologram renderer, not the app.
+            rendererAvailable = false
+        }
     }
 
     private fun drawHeadSphere(
