@@ -261,16 +261,15 @@ fun KeuMusicAiConversation(
                 onSpeakingChanged(true)
             }
             val onDone = {
-                // Start the large offline recognizer only after TTS playback ends.
-                // This serializes native speech models and reduces peak RAM usage.
-                // Keep startup lightweight. Whisper loads only after the user
-                // explicitly enables listening from the hologram controls.
-                handsFreeEnabled = false
-                voiceEngine.stop()
-                voiceStatus = if (permissionGranted) {
-                    "Saudação concluída • toque no controle de voz para iniciar a escuta offline."
+                // Keep the explicitly enabled microphone session alive after each answer.
+                // The recognizer is already loaded by the user's opt-in; stopping it here
+                // forced the user to tap MIC after every single response and broke natural
+                // Jarvis-style turn taking. outputActive is cleared below so VAD can listen
+                // again, while its echo guard remains active during speech playback.
+                voiceStatus = if (handsFreeEnabled && permissionGranted) {
+                    "Pode falar, senhor. Keu está ouvindo."
                 } else {
-                    "Saudação concluída • Keu está pronto. Ative o microfone quando desejar."
+                    "Resposta concluída • toque no controle de voz para iniciar a escuta."
                 }
                 // A user barge-in has already moved the session to COMMAND; do not
                 // overwrite that state when cancellation settles the old TTS job.
