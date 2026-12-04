@@ -7,11 +7,11 @@ Repository: https://github.com/adewaskar/jarvis
 Copyright (c) 2026 Aditya Dewaskar
 License: MIT
 
-The KeuMusic experimental Android adaptation uses selected architectural ideas
-from J.A.R.V.I.S, including voice-session turn-taking, wake phrase handling,
-barge-in/interruption policy, and adaptive microphone processing. The browser
-interface, Node bridge, Claude Agent SDK integration, and browser-only audio
-implementation are not bundled as-is; Android-native equivalents are used.
+Only the adaptive microphone gain/noise-floor helper in the Android speech
+capture path retains implementation derived from this project. The former
+J.A.R.V.I.S voice-session controller has been replaced by KeuMusic's Muse-side
+session coordinator. No browser interface, Node bridge, Claude Agent SDK
+integration, or browser-only audio implementation is bundled.
 
 MIT License
 
