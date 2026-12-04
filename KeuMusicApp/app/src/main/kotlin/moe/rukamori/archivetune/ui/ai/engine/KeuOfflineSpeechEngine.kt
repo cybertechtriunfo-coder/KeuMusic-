@@ -37,7 +37,7 @@ class KeuOfflineSpeechEngine(private val context: Context) {
     }
 
     private val main = Handler(Looper.getMainLooper())
-    // Adapted from Jarvis (MIT): adaptive microphone gain and noise-floor tracking.
+    // Adaptive microphone gain and noise-floor tracking for stable local recognition.
     private val micGain = MicGain()
     @Volatile private var running = false
     @Volatile private var released = false
