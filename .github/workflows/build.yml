@@ -36,7 +36,7 @@ jobs:
         run: |
           ./gradlew --no-daemon --no-configuration-cache :app:testGmsMobileUniversalDebugUnitTest \
             --tests "moe.rukamori.archivetune.ai.rebuild.KeuAiEngineRouterTest" \
-            --tests "moe.rukamori.archivetune.ui.ai.jarvis.JarvisVoiceSessionTest"
+            --tests "moe.rukamori.archivetune.ui.ai.jarvis.MuseVoiceSessionTest"
 
       - name: Compilar KeuMusic IA Rebuild Release ARM64
         working-directory: KeuMusicApp
