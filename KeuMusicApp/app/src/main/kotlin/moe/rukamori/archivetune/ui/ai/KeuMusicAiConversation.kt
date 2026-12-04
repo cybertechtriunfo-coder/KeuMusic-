@@ -48,8 +48,8 @@ import java.util.Locale
 import moe.rukamori.archivetune.ai.KeuMusicAiBrain
 import moe.rukamori.archivetune.ui.ai.engine.KeuOfflineSpeechEngine
 import moe.rukamori.archivetune.ui.ai.engine.KeuElevenLabsTtsEngine
-import moe.rukamori.archivetune.ui.ai.jarvis.JarvisVoiceEvent
-import moe.rukamori.archivetune.ui.ai.jarvis.JarvisVoiceSession
+import moe.rukamori.archivetune.ui.ai.muse.MuseVoiceEvent
+import moe.rukamori.archivetune.ui.ai.muse.MuseVoiceSession
 
 private data class KeuMusicAiLine(val author: String, val message: String)
 
@@ -101,7 +101,7 @@ fun KeuMusicAiConversation(
     var lastHandledTranscript by remember { mutableStateOf("") }
     var lastHandledTranscriptAt by remember { mutableStateOf(0L) }
     val voiceEngine = remember(context) { KeuOfflineSpeechEngine(context) }
-    val jarvisVoiceSession = remember { JarvisVoiceSession() }
+    val museVoiceSession = remember { MuseVoiceSession() }
     val cloudTtsEngine = remember(context) { KeuElevenLabsTtsEngine(context) }
 
     // Android system TTS is not initialized during overlay startup. The official
@@ -124,7 +124,7 @@ fun KeuMusicAiConversation(
 
     // Playback controls update the conversation bubble without speaking over music.
     fun showMusicAction(message: String) {
-        jarvisVoiceSession.resetToWake()
+        museVoiceSession.resetToWake()
         onAssistantMessageChanged(message)
         addConversationLine("KeuMusic", message)
     }
@@ -218,17 +218,17 @@ fun KeuMusicAiConversation(
         }
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {
-                jarvisVoiceSession.onAssistantStarted(answer, android.os.SystemClock.elapsedRealtime())
+                museVoiceSession.onAssistantStarted(answer, android.os.SystemClock.elapsedRealtime())
                 voiceEngine.setOutputActive(true)
                 onSpeakingChanged(true)
             }
             override fun onDone(utteranceId: String?) {
-                jarvisVoiceSession.onAssistantFinished()
+                museVoiceSession.onAssistantFinished()
                 voiceEngine.setOutputActive(false)
                 onSpeakingChanged(false)
             }
             override fun onError(utteranceId: String?) {
-                jarvisVoiceSession.onAssistantFinished()
+                museVoiceSession.onAssistantFinished()
                 voiceEngine.setOutputActive(false)
                 onSpeakingChanged(false)
                 voiceStatus = "O mecanismo de voz do Android não conseguiu falar."
@@ -256,7 +256,7 @@ fun KeuMusicAiConversation(
             val onStart = {
                 // A successful onStart callback means synthesized audio reached playback.
                 voiceReady = true
-                jarvisVoiceSession.onAssistantStarted(answer, android.os.SystemClock.elapsedRealtime())
+                museVoiceSession.onAssistantStarted(answer, android.os.SystemClock.elapsedRealtime())
                 voiceEngine.setOutputActive(true)
                 onSpeakingChanged(true)
             }
@@ -264,7 +264,7 @@ fun KeuMusicAiConversation(
                 // Keep the explicitly enabled microphone session alive after each answer.
                 // The recognizer is already loaded by the user's opt-in; stopping it here
                 // forced the user to tap MIC after every single response and broke natural
-                // Jarvis-style turn taking. outputActive is cleared below so VAD can listen
+                // Muse voice turn-taking. outputActive is cleared below so VAD can listen
                 // again, while its echo guard remains active during speech playback.
                 voiceStatus = if (handsFreeEnabled && permissionGranted) {
                     "Pode falar, senhor. Keu está ouvindo."
@@ -273,8 +273,8 @@ fun KeuMusicAiConversation(
                 }
                 // A user barge-in has already moved the session to COMMAND; do not
                 // overwrite that state when cancellation settles the old TTS job.
-                if (jarvisVoiceSession.mode != moe.rukamori.archivetune.ui.ai.jarvis.JarvisVoiceMode.COMMAND) {
-                    jarvisVoiceSession.onAssistantFinished()
+                if (museVoiceSession.mode != moe.rukamori.archivetune.ui.ai.muse.MuseVoiceMode.COMMAND) {
+                    museVoiceSession.onAssistantFinished()
                 }
                 voiceEngine.setOutputActive(false)
                 onSpeakingChanged(false)
@@ -566,9 +566,9 @@ fun KeuMusicAiConversation(
             return
         }
 
-        when (val event = jarvisVoiceSession.onTranscript(transcript, now)) {
-            JarvisVoiceEvent.Ignored -> Unit
-            JarvisVoiceEvent.WakeAcknowledged -> {
+        when (val event = museVoiceSession.onTranscript(transcript, now)) {
+            MuseVoiceEvent.Ignored -> Unit
+            MuseVoiceEvent.WakeAcknowledged -> {
                 waitingForCommand = true
                 val name = KeuUserProfileMemory.loadName(context)
                 val greeting = if (name.isNotBlank()) {
@@ -579,12 +579,12 @@ fun KeuMusicAiConversation(
                 addConversationLine("Você", transcript)
                 speak(greeting)
             }
-            is JarvisVoiceEvent.Command -> {
+            is MuseVoiceEvent.Command -> {
                 waitingForCommand = false
                 addConversationLine("Você", transcript)
                 processCommand(event.text)
             }
-            is JarvisVoiceEvent.Interrupt -> {
+            is MuseVoiceEvent.Interrupt -> {
                 waitingForCommand = false
                 addConversationLine("Você", transcript)
                 speechJob?.cancel()
@@ -639,7 +639,7 @@ fun KeuMusicAiConversation(
                 status = { voiceStatus = it },
                 transcript = { latestTranscriptHandler(it) },
                 speechStarted = {
-                    if (jarvisVoiceSession.onSpeechStarted() is JarvisVoiceEvent.Interrupt) {
+                    if (museVoiceSession.onSpeechStarted() is MuseVoiceEvent.Interrupt) {
                         speechJob?.cancel()
                         cloudTtsEngine.stop()
                                     voiceEngine.setOutputActive(false)
