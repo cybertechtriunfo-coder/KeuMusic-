@@ -247,7 +247,7 @@ class KeuOfflineSpeechEngine(private val context: Context) {
                 if (count <= 0) continue
                 val outputGuard = if (outputActive) 2.4f else 1f
                 val samples = FloatArray(count) { frame[it] / 32768.0f }
-                // JARVIS-style adaptive VAD stays live during playback. A raised threshold,
+                // Adaptive voice activity detection stays live during playback. A raised threshold,
                 // Android echo cancellation and transcript echo rejection allow real barge-in
                 // without treating ordinary speaker leakage as a user command.
                 val rawRms = micGain.process(samples)
