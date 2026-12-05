@@ -18,6 +18,13 @@ O repositório público `aimuseagent/kyutai-moshi` contém o Moshi, um modelo de
 
 Por isso, não é seguro nem realista embutir o Moshi completo diretamente no APK do Poco X3. Também não existe neste repositório um endpoint Moshi hospedado e autenticado que o aplicativo possa chamar hoje.
 
+## Etapa técnica adicional preparada
+
+- O protocolo binário WebSocket oficial do servidor Moshi foi conferido no código upstream (`/api/chat`).
+- Foi adicionado `MoshiWireProtocol`, que codifica pacotes Opus de entrada e decodifica handshake, áudio Opus, tokens de texto, controles, metadados, erros e ping.
+- Foram adicionados testes unitários do protocolo e da correção do relógio monotônico usado pela proteção contra eco.
+- Isso ainda não captura/empacota áudio Android, não abre o WebSocket de produção e não reproduz os pacotes Opus recebidos. O codec de protocolo isolado não é uma integração funcional.
+
 ## Próxima etapa necessária para a integração real
 
 1. Disponibilizar uma instância Moshi em servidor GPU, com HTTPS e autenticação.
