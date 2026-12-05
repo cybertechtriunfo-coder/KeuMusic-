@@ -223,12 +223,12 @@ fun KeuMusicAiConversation(
                 onSpeakingChanged(true)
             }
             override fun onDone(utteranceId: String?) {
-                museVoiceSession.onAssistantFinished()
+                museVoiceSession.onAssistantFinished(android.os.SystemClock.elapsedRealtime())
                 voiceEngine.setOutputActive(false)
                 onSpeakingChanged(false)
             }
             override fun onError(utteranceId: String?) {
-                museVoiceSession.onAssistantFinished()
+                museVoiceSession.onAssistantFinished(android.os.SystemClock.elapsedRealtime())
                 voiceEngine.setOutputActive(false)
                 onSpeakingChanged(false)
                 voiceStatus = "O mecanismo de voz do Android não conseguiu falar."
@@ -274,7 +274,7 @@ fun KeuMusicAiConversation(
                 // A user barge-in has already moved the session to COMMAND; do not
                 // overwrite that state when cancellation settles the old TTS job.
                 if (museVoiceSession.mode != moe.rukamori.archivetune.ui.ai.muse.MuseVoiceMode.COMMAND) {
-                    museVoiceSession.onAssistantFinished()
+                    museVoiceSession.onAssistantFinished(android.os.SystemClock.elapsedRealtime())
                 }
                 voiceEngine.setOutputActive(false)
                 onSpeakingChanged(false)
@@ -639,7 +639,7 @@ fun KeuMusicAiConversation(
                 status = { voiceStatus = it },
                 transcript = { latestTranscriptHandler(it) },
                 speechStarted = {
-                    if (museVoiceSession.onSpeechStarted() is MuseVoiceEvent.Interrupt) {
+                    if (museVoiceSession.onSpeechStarted(android.os.SystemClock.elapsedRealtime()) is MuseVoiceEvent.Interrupt) {
                         speechJob?.cancel()
                         cloudTtsEngine.stop()
                                     voiceEngine.setOutputActive(false)
