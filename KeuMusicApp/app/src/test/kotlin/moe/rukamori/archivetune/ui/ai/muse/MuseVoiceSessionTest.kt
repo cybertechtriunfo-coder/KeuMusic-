@@ -34,11 +34,11 @@ class MuseVoiceSessionTest {
         val session = MuseVoiceSession()
         session.onTranscript("Keu", 100)
         session.onAssistantStarted("Estou ouvindo", 150)
-        session.onAssistantFinished()
+        session.onAssistantFinished(160)
         assertEquals(MuseVoiceMode.COMMAND, session.mode)
         session.onTranscript("próxima música", 200)
         session.onAssistantStarted("Próxima música", 250)
-        session.onAssistantFinished()
+        session.onAssistantFinished(260)
         assertEquals(MuseVoiceMode.WAKE, session.mode)
     }
 
@@ -61,8 +61,8 @@ class MuseVoiceSessionTest {
     fun assistantEchoIsStillRejectedImmediatelyAfterBargeIn() {
         val session = MuseVoiceSession()
         session.onAssistantStarted("Estou procurando sua música", 1_000)
-        session.onSpeechStarted()
-        val now = System.nanoTime() / 1_000_000L
+        val now = 1_100L
+        session.onSpeechStarted(now)
         assertEquals(MuseVoiceEvent.Ignored, session.onTranscript("procurando sua música", now))
         assertEquals(MuseVoiceMode.COMMAND, session.mode)
     }
