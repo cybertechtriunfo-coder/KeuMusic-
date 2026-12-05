@@ -79,11 +79,11 @@ class MuseVoiceSession(
     }
 
     /** A speech-onset signal during output cancels speech and opens a new turn. */
-    fun onSpeechStarted(): MuseVoiceEvent {
+    fun onSpeechStarted(nowMs: Long = System.nanoTime() / 1_000_000L): MuseVoiceEvent {
         if (mode != MuseVoiceMode.GUARD) return MuseVoiceEvent.Ignored
         mode = MuseVoiceMode.COMMAND
         modeBeforeGuard = MuseVoiceMode.WAKE
-        assistantFinishedAt = System.nanoTime() / 1_000_000L
+        assistantFinishedAt = nowMs
         return MuseVoiceEvent.Interrupt("")
     }
 
