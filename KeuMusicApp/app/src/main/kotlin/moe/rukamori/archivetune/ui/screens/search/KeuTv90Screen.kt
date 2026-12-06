@@ -49,7 +49,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavController
 
-private const val KEUTV90_URL = "https://tv90.com.br/"
+private const val KEUTV90_URL = "https://keutv90.pages.dev/"
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
