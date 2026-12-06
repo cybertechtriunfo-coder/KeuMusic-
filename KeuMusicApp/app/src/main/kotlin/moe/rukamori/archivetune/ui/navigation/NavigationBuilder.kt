@@ -62,7 +62,7 @@ fun NavGraphBuilder.navigationBuilder(
     }
 
     composable("keutv90") {
-        moe.rukamori.archivetune.ui.screens.keutv90.KeuTv90Screen()
+        moe.rukamori.archivetune.ui.screens.keutv90.KeuTv90Screen(navController)
     }
 
     composable(Screens.Library.route) {
