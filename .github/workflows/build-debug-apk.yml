@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - integracao-motor-video-yt-dlp-20261122
+      - preview/keutv90-tab-20261206
   workflow_dispatch:
 
 permissions:
