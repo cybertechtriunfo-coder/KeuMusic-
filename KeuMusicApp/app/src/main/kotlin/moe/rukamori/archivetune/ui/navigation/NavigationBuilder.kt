@@ -61,6 +61,10 @@ fun NavGraphBuilder.navigationBuilder(
         }
     }
 
+    composable("keutv90") {
+        moe.rukamori.archivetune.ui.screens.keutv90.KeuTv90Screen()
+    }
+
     composable(Screens.Library.route) {
         LibraryScreen(navController, scrollBehavior = scrollBehavior)
     }
