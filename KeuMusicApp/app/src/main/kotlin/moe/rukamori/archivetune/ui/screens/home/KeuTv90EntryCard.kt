@@ -11,16 +11,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.Image
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import moe.rukamori.archivetune.R
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -45,11 +46,11 @@ internal fun KeuTv90EntryCard(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Tv,
-                contentDescription = "KeuTV90",
-                modifier = Modifier.size(48.dp),
-                tint = MaterialTheme.colorScheme.primary,
+            Image(
+                painter = painterResource(R.drawable.keutv90_icon),
+                contentDescription = "Ícone KeuTV90",
+                modifier = Modifier.size(56.dp),
+                contentScale = ContentScale.Crop,
             )
             androidx.compose.foundation.layout.Column(
                 verticalArrangement = Arrangement.spacedBy(3.dp),
