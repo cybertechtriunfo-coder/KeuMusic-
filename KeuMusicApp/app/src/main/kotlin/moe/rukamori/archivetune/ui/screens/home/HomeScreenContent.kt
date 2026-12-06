@@ -149,6 +149,16 @@ internal fun HomeContent(
                     }
 
                     item(
+                        key = "home_keutv90_entry",
+                        contentType = "keutv90_entry",
+                    ) {
+                        KeuTv90EntryCard(
+                            onClick = { navController.navigate("keutv90") },
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
+
+                    item(
                         key = "home_instagram_section",
                         contentType = "instagram_section",
                     ) {
