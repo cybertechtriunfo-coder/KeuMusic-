@@ -8,6 +8,8 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
 import android.graphics.Bitmap
 import android.view.View
 import android.view.ViewGroup
@@ -50,6 +52,31 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavController
 
 private const val KEUTV90_URL = "https://keutv90.pages.dev/"
+
+private fun handleKeuTv90Navigation(view: WebView, url: String): Boolean {
+    val uri = Uri.parse(url)
+    if (uri.scheme.equals("http", ignoreCase = true) ||
+        uri.scheme.equals("https", ignoreCase = true)
+    ) return false
+
+    if (!uri.scheme.equals("intent", ignoreCase = true)) return true
+
+    return try {
+        val intent = Intent.parseUri(url, Intent.URI_INTENT_SCHEME)
+        val fallback = intent.getStringExtra("browser_fallback_url")
+        val target = when {
+            fallback?.startsWith("https://", ignoreCase = true) == true -> fallback
+            fallback?.startsWith("http://", ignoreCase = true) == true -> fallback
+            intent.data?.scheme.equals("https", ignoreCase = true) -> intent.data.toString()
+            intent.data?.scheme.equals("http", ignoreCase = true) -> intent.data.toString()
+            else -> null
+        }
+        if (target != null) view.loadUrl(target)
+        true
+    } catch (_: Exception) {
+        true
+    }
+}
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -138,7 +165,12 @@ fun KeuTv90Screen(navController: NavController) {
                     }
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                            return false
+                            return handleKeuTv90Navigation(view, request.url.toString())
+                        }
+
+                        @Suppress("DEPRECATION")
+                        override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                            return handleKeuTv90Navigation(view, url)
                         }
 
                         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
