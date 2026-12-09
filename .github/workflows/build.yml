@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - keumusic-audio-engine
+      - release/keumusic-2027-cleanup
 
 jobs:
   build:
