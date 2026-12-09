@@ -19,7 +19,6 @@ import moe.rukamori.archivetune.ui.screens.login.LOGIN_URL_ARGUMENT
 import moe.rukamori.archivetune.ui.screens.login.LoginScreen
 import moe.rukamori.archivetune.ui.screens.settings.AboutScreen
 import moe.rukamori.archivetune.ui.screens.settings.AccountSettings
-import moe.rukamori.archivetune.ui.screens.settings.AiIntegrationSettings
 import moe.rukamori.archivetune.ui.screens.settings.AppearanceContract
 import moe.rukamori.archivetune.ui.screens.settings.AppearanceSettings
 import moe.rukamori.archivetune.ui.screens.settings.BackupAndRestore
@@ -98,9 +97,6 @@ internal fun NavGraphBuilder.settingsNavigationRoutes(
     }
     composable("settings/integration") {
         IntegrationScreen(navController)
-    }
-    composable("settings/ai_integration") {
-        AiIntegrationSettings(navController)
     }
     composable("settings/music_together") {
         MusicTogetherScreen(navController)
