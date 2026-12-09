@@ -70,7 +70,6 @@ class App :
 
     @Volatile internal var isInitialized = false
     internal val didRunImageCacheTrim = AtomicBoolean(false)
-    private val voicePreloadInProgress = AtomicBoolean(false)
 
     private fun currentProcessName(): String? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -110,71 +109,6 @@ class App :
 
         initializeCriticalSync()
         initializeDeferredAsync()
-        registerKeuMusicVoicePreloader()
-    }
-
-    /**
-     * Keep the offline voice assets prepared before the user enables KeuMusic IA.
-     * If the app starts offline, retry automatically as soon as Wi-Fi returns.
-     */
-    private fun registerKeuMusicVoicePreloader() {
-        val connectivity = getSystemService(ConnectivityManager::class.java) ?: return
-        val request = NetworkRequest.Builder()
-            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-            .build()
-        runCatching {
-            connectivity.registerNetworkCallback(request, object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: android.net.Network) {
-                    prepareKeuMusicVoiceOnWifi()
-                }
-            })
-        }.onFailure { error ->
-            Timber.tag("KeuMusicAI").w(error, "Could not monitor Wi-Fi for voice preparation.")
-        }
-        // Also start immediately when Wi-Fi was already connected at app startup.
-        prepareKeuMusicVoiceOnWifi()
-    }
-
-    private fun prepareKeuMusicVoiceOnWifi() {
-        val connectivity = getSystemService(ConnectivityManager::class.java) ?: return
-        val network = connectivity.activeNetwork ?: return
-        val capabilities = connectivity.getNetworkCapabilities(network) ?: return
-        if (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return
-        if (filesDir.usableSpace < 350L * 1024L * 1024L) {
-            Timber.tag("KeuMusicAI").i("Voice preload postponed: insufficient free storage.")
-            return
-        }
-        if (!voicePreloadInProgress.compareAndSet(false, true)) return
-
-        applicationScope.launch(Dispatchers.IO) {
-            try {
-                // Prepare Whisper before AI activation; no microphone permission/capture.
-                val speechEngine = KeuOfflineSpeechEngine(applicationContext)
-                try {
-                    speechEngine.prepareModel()
-                    Timber.tag("KeuMusicAI").i("Offline Portuguese speech-recognition model is ready.")
-                } catch (error: Exception) {
-                    Timber.tag("KeuMusicAI").w(error, "Could not preload speech recognition; it will retry on a later Wi-Fi connection.")
-                } finally {
-                    speechEngine.release()
-                }
-
-                // Prepare the offline fallback voice independently.
-                val voiceEngine = KeuOfflineTtsEngine(applicationContext)
-                try {
-                    voiceEngine.prepareAssets { message ->
-                        Timber.tag("KeuMusicAI").d("Voice preload: $message")
-                    }
-                    Timber.tag("KeuMusicAI").i("Brazilian Portuguese male voice assets are ready.")
-                } catch (error: Exception) {
-                    Timber.tag("KeuMusicAI").w(error, "Could not preload the male voice; it will retry on a later Wi-Fi connection.")
-                } finally {
-                    voiceEngine.release()
-                }
-            } finally {
-                voicePreloadInProgress.set(false)
-            }
-        }
     }
 
     override fun onTrimMemory(level: Int) {
