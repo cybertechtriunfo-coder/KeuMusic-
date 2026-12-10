@@ -285,24 +285,27 @@ ksp {
 
 val sherpaVersion = "1.13.8"
 val sherpaAar = file("libs/sherpa-onnx-$sherpaVersion.aar")
-val sherpaSha256 = "633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96"
 
 val fetchSherpaOnnx by tasks.registering {
     description = "Downloads the pinned sherpa-onnx Android runtime used by the KeuMusic AI voice engine."
     outputs.file(sherpaAar)
     doLast {
-        val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaVersion/sherpa-onnx-$sherpaVersion.aar"
+        // Keep task execution independent from the generated build-script receiver.
+        val version = "1.13.8"
+        val expectedSha256 = "633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96"
+        val aar = file("libs/sherpa-onnx-$version.aar")
+        val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$version/sherpa-onnx-$version.aar"
         logger.lifecycle("Downloading $url")
-        val part = File(sherpaAar.path + ".part")
-        sherpaAar.parentFile.mkdirs()
+        val part = File(aar.path + ".part")
+        aar.parentFile.mkdirs()
         URI(url).toURL().openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
         val digest = MessageDigest.getInstance("SHA-256").digest(part.readBytes())
             .joinToString("") { "%02x".format(it) }
-        if (digest != sherpaSha256) {
+        if (digest != expectedSha256) {
             part.delete()
             throw GradleException("sherpa-onnx download is corrupt (sha256 $digest)")
         }
-        if (!part.renameTo(sherpaAar)) throw GradleException("Could not install sherpa-onnx AAR")
+        if (!part.renameTo(aar)) throw GradleException("Could not install sherpa-onnx AAR")
     }
 }
 
