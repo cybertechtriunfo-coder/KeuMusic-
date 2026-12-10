@@ -292,7 +292,7 @@ val fetchSherpaOnnx by tasks.registering {
     doLast {
         val version = "1.13.8"
         val expectedSha256 = "633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96"
-        val aar = sherpaAar.get().asFile
+        val aar = sherpaAar.asFile
         val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$version/sherpa-onnx-$version.aar"
         logger.lifecycle("Downloading $url")
         val part = File(aar.path + ".part")
