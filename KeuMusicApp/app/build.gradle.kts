@@ -284,16 +284,15 @@ ksp {
 }
 
 val sherpaVersion = "1.13.8"
-val sherpaAar = file("libs/sherpa-onnx-$sherpaVersion.aar")
+val sherpaAar = layout.projectDirectory.file("libs/sherpa-onnx-$sherpaVersion.aar")
 
 val fetchSherpaOnnx by tasks.registering {
     description = "Downloads the pinned sherpa-onnx Android runtime used by the KeuMusic AI voice engine."
     outputs.file(sherpaAar)
     doLast {
-        // Keep task execution independent from the generated build-script receiver.
         val version = "1.13.8"
         val expectedSha256 = "633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96"
-        val aar = file("libs/sherpa-onnx-$version.aar")
+        val aar = sherpaAar.get().asFile
         val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$version/sherpa-onnx-$version.aar"
         logger.lifecycle("Downloading $url")
         val part = File(aar.path + ".part")
