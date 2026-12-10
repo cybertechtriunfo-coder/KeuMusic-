@@ -48,6 +48,12 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Download and verify Sherpa ONNX runtime
+        run: |
+          mkdir -p KeuMusicApp/app/libs
+          curl --fail --location --retry 3 "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-1.13.8.aar" -o KeuMusicApp/app/libs/sherpa-onnx-1.13.8.aar
+          echo "633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96  KeuMusicApp/app/libs/sherpa-onnx-1.13.8.aar" | sha256sum --check
+
       - name: Build KeuMusic Release ARM64
         working-directory: KeuMusicApp
         run: ./gradlew --no-daemon :app:assembleGmsMobileArm64Release
