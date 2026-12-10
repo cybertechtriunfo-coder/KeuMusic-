@@ -283,31 +283,6 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
-val sherpaVersion = "1.13.8"
-val sherpaAar = layout.projectDirectory.file("libs/sherpa-onnx-$sherpaVersion.aar")
-
-val fetchSherpaOnnx by tasks.registering {
-    description = "Downloads the pinned sherpa-onnx Android runtime used by the KeuMusic AI voice engine."
-    outputs.file(sherpaAar)
-    doLast {
-        val version = "1.13.8"
-        val expectedSha256 = "633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96"
-        val aar = sherpaAar.asFile
-        val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$version/sherpa-onnx-$version.aar"
-        logger.lifecycle("Downloading $url")
-        val part = File(aar.path + ".part")
-        aar.parentFile.mkdirs()
-        URI(url).toURL().openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
-        val digest = MessageDigest.getInstance("SHA-256").digest(part.readBytes())
-            .joinToString("") { "%02x".format(it) }
-        if (digest != expectedSha256) {
-            part.delete()
-            throw GradleException("sherpa-onnx download is corrupt (sha256 $digest)")
-        }
-        if (!part.renameTo(aar)) throw GradleException("Could not install sherpa-onnx AAR")
-    }
-}
-
 dependencies {
     implementation(libs.media3.ui)
 
@@ -444,7 +419,7 @@ implementation(libs.androidx.foundation.layout)
     implementation("org.json:json:20240303")
     implementation(libs.kopus)
     // Jarvis-derived offline wake-word and microphone engine (MIT; see THIRD_PARTY_LICENSES).
-    implementation(files(sherpaAar).builtBy(fetchSherpaOnnx))
+    implementation(files(layout.projectDirectory.file("libs/sherpa-onnx-1.13.8.aar")))
 }
 
 androidComponents {
