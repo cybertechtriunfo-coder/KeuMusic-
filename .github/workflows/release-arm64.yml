@@ -30,9 +30,10 @@ jobs:
         with:
           packages: "platform-tools"
 
-      - name: Install Android platform 37 and CMake
+      - name: Install Android platform 37.0 and CMake
         run: |
-          sdkmanager "platforms;android-37" "cmake;3.22.1"
+          sdkmanager "platforms;android-37.0" "cmake;3.22.1"
+          ln -sfn android-37.0 "$ANDROID_HOME/platforms/android-37"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
