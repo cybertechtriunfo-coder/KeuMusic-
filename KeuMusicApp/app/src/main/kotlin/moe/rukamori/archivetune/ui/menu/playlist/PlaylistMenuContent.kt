@@ -46,6 +46,7 @@ internal fun PlaylistMenuContent(
     onShowRemoveDownloadDialog: () -> Unit,
     onSyncPlaylist: () -> Unit,
     onCopyPlaylist: () -> Unit,
+    onShowQrCode: () -> Unit,
     onShowHidePlaylistDialog: () -> Unit,
     onShowDeletePlaylistDialog: () -> Unit,
     onUnhidePlaylist: () -> Unit,
@@ -149,6 +150,7 @@ internal fun PlaylistMenuContent(
                     shareLink = shareLink,
                     context = context,
                     onDismiss = onDismiss,
+                    onShowQrCode = onShowQrCode,
                 )
             }
         }

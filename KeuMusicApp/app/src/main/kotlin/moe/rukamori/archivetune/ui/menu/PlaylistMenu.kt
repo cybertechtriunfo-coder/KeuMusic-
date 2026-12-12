@@ -43,6 +43,7 @@ import moe.rukamori.archivetune.ui.component.EditPlaylistDialog
 import moe.rukamori.archivetune.ui.menu.playlist.PlaylistMenuContent
 import moe.rukamori.archivetune.ui.menu.playlist.PlaylistMenuDeleteDialog
 import moe.rukamori.archivetune.ui.menu.playlist.PlaylistMenuHeader
+import moe.rukamori.archivetune.ui.menu.playlist.PlaylistQrCodeDialog
 import moe.rukamori.archivetune.ui.menu.playlist.PlaylistMenuHideDialog
 import moe.rukamori.archivetune.ui.menu.playlist.PlaylistMenuRemoveDownloadDialog
 import moe.rukamori.archivetune.ui.menu.playlist.PlaylistSyncProgressUi
@@ -119,6 +120,7 @@ fun PlaylistMenu(
     var showDeletePlaylistDialog by remember { mutableStateOf(false) }
     var showAssignTagsDialog by remember { mutableStateOf(false) }
     var showCopyDialog by remember { mutableStateOf(false) }
+    var showQrCodeDialog by remember { mutableStateOf(false) }
 
     if (showEditDialog) {
         EditPlaylistDialog(
@@ -205,6 +207,7 @@ fun PlaylistMenu(
         onShowAssignTagsDialog = { showAssignTagsDialog = true },
         onShowRemoveDownloadDialog = { showRemoveDownloadDialog = true },
         onCopyPlaylist = { showCopyDialog = true },
+        onShowQrCode = { showQrCodeDialog = true },
         onSyncPlaylist = {
             syncJob?.cancel()
             syncJob =
@@ -234,6 +237,15 @@ fun PlaylistMenu(
             source = playlist.playlist.toCopySource(),
             onDismiss = { showCopyDialog = false },
         )
+    }
+
+    if (showQrCodeDialog) {
+        playlist.playlist.shareLink?.let { shareLink ->
+            PlaylistQrCodeDialog(
+                shareLink = shareLink,
+                onDismiss = { showQrCodeDialog = false },
+            )
+        }
     }
 
     syncProgress?.let { progress ->
