@@ -345,6 +345,7 @@ fun RadioTopScreen(navController: NavController) {
         player?.setMediaItems(queue, index, 0L)
         player?.prepare()
         player?.play()
+        playerConnection?.requestPlayerExpand()
         selectedStation = station
         isPlaying = true
     }
