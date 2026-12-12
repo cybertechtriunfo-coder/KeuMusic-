@@ -1986,4 +1986,9 @@
     <string name="discord_button_default_go_to_yuma">Go to Yuma</string>
     <string name="search_section_other">Other</string>
     <string name="quick_picks_hero_roll_play_result">Play selected track</string>
+    <string name="playlist_qr_show">Show QR code</string>
+    <string name="playlist_qr_title">Share playlist</string>
+    <string name="playlist_qr_content_description">QR code for this playlist</string>
+    <string name="playlist_qr_hint">Scan this code with your phone camera to open the playlist.</string>
+    <string name="playlist_qr_error">Could not create the QR code.</string>
 </resources>
