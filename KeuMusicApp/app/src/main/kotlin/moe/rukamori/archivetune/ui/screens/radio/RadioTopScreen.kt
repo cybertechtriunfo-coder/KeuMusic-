@@ -334,10 +334,28 @@ fun RadioTopScreen(navController: NavController) {
             MediaItem.Builder()
                 .setMediaId("keumusic-radio:${radio.id}")
                 .setUri(radio.stream)
+                .setTag(
+                    moe.rukamori.archivetune.models.MediaMetadata(
+                        id = "keumusic-radio:${radio.id}",
+                        title = radio.name,
+                        artists = listOf(
+                            moe.rukamori.archivetune.models.MediaMetadata.Artist(
+                                id = null,
+                                name = listOf(radio.city ?: radio.state, radio.genre)
+                                    .filter { it.isNotBlank() }
+                                    .joinToString(" • ")
+                                    .ifBlank { "Rádio ao vivo" },
+                            ),
+                        ),
+                        duration = -1,
+                        thumbnailUrl = radio.logo,
+                    ),
+                )
                 .setMediaMetadata(MediaMetadata.Builder()
                     .setTitle(radio.name)
                     .setArtist(listOf(radio.city ?: radio.state, radio.genre).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "Rádio ao vivo" })
                     .setArtworkUri(radio.logo?.let(Uri::parse))
+                    .setIsPlayable(true)
                     .build())
                 .build()
         }
