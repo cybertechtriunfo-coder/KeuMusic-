@@ -9,6 +9,8 @@ package moe.rukamori.archivetune.ui.menu.playlist
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -190,6 +192,7 @@ internal fun PlaylistMenuShareSection(
     shareLink: String,
     context: Context,
     onDismiss: () -> Unit,
+    onShowQrCode: () -> Unit,
 ) {
     MenuSurfaceSection {
         NewMenuItem(
@@ -211,7 +214,20 @@ internal fun PlaylistMenuShareSection(
                 onDismiss()
             },
             index = 0,
-            count = 1,
+            count = 2,
+        )
+
+        NewMenuItem(
+            headlineContent = { Text(text = stringResource(R.string.playlist_qr_show)) },
+            leadingContent = {
+                Icon(
+                    imageVector = Icons.Outlined.QrCode2,
+                    contentDescription = null,
+                )
+            },
+            onClick = onShowQrCode,
+            index = 1,
+            count = 2,
         )
     }
 }
