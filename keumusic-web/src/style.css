@@ -41,3 +41,5 @@
 .full-player-controls{margin-top:18px}
 .full-player-controls .player-toggle{width:64px;height:64px;font-size:24px}
 body.player-open{overflow:hidden}
+
+.radio-retry{display:none;margin:10px 0 0;padding:10px 13px;border:1px solid #246074;border-radius:9px;background:#102b36;color:#9deeff;font:inherit;font-size:11px;font-weight:750;cursor:pointer}.radio-retry:not([hidden]){display:inline-flex}.radio-retry:hover{border-color:#00d9ff}
