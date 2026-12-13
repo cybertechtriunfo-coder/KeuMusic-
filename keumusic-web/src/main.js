@@ -68,7 +68,6 @@ app.innerHTML = `
             <div class="web-player-info"><strong id="radio-now-title">Nenhuma rádio selecionada</strong><small id="radio-now-subtitle">Escolha uma emissora para começar</small></div>
             <button id="radio-expand" class="player-expand" aria-label="Abrir player completo" disabled>⛶</button>
             <button id="radio-play" class="player-toggle" aria-label="Reproduzir rádio" disabled>▶</button>
-            <audio id="radio-audio" preload="none"></audio>
           </div>
           <section id="radio-fullscreen" class="radio-fullscreen" aria-hidden="true">
             <button id="radio-collapse" class="player-collapse" aria-label="Fechar player">⌄</button>
@@ -132,8 +131,8 @@ musicPage.innerHTML = `
   <div class="search-panel"><label for="music-search">Buscar músicas e gravações</label><div class="search-field"><span>♫</span><input id="music-search" placeholder="Nome da música, artista ou estilo..."><button id="music-submit">Buscar</button></div><p>Acervo aberto do Wikimedia Commons. As faixas exibem seus créditos e licença.</p></div>
   <div id="music-feedback" class="music-feedback" role="status">Pesquise uma música para encontrar gravações disponíveis.</div>
   <div id="music-results" class="music-results"></div>
-  <section class="music-player" id="music-player"><div class="music-player-art">♫</div><div class="music-player-meta"><strong id="music-now-title">KeuMusic</strong><small id="music-now-artist">Escolha uma gravação para ouvir</small></div><button id="music-play" type="button" disabled aria-label="Reproduzir">▶</button><audio id="music-audio" preload="none"></audio></section>`;
-const musicAudio=document.querySelector("#music-audio");
+  <section class="music-player" id="music-player"><div class="music-player-art">♫</div><div class="music-player-meta"><strong id="music-now-title">KeuMusic</strong><small id="music-now-artist">Escolha uma gravação para ouvir</small></div><button id="music-play" type="button" disabled aria-label="Reproduzir">▶</button></section>`;
+const musicAudio = new Audio();
 let musicItems=[];
 let activeMusic=null;
 function renderMusicResults(items){
@@ -175,9 +174,18 @@ async function searchMusic(){
   }catch(error){feedback.textContent="Não foi possível buscar agora: "+(error.message||"falha de conexão")+". Tente novamente."; }
 }
 function playMusic(item){
-  activeMusic=item;musicAudio.src=item.url;musicAudio.load();
-  document.querySelector("#music-now-title").textContent=item.title.replace(/^File:/,"");
-  document.querySelector("#music-now-artist").textContent=[item.artist,item.license].filter(Boolean).join(" · ");
+  activeMusic=item;selectedRadio=null;musicAudio.src=item.url;musicAudio.load();
+  const title=item.title.replace(/^File:/,"");
+  const subtitle=[item.artist,item.license].filter(Boolean).join(" · ") || "Música";
+  document.querySelector("#music-now-title").textContent=title;
+  document.querySelector("#music-now-artist").textContent=subtitle;
+  document.querySelector("#radio-now-title").textContent=title;
+  document.querySelector("#radio-now-subtitle").textContent=subtitle;
+  document.querySelector("#full-radio-title").textContent=title;
+  document.querySelector("#full-radio-subtitle").textContent=subtitle;
+  document.querySelector("#radio-expand").disabled=false;
+  document.querySelector("#full-radio-play").disabled=false;
+  document.querySelector("#radio-play").disabled=false;
   document.querySelector("#music-play").disabled=false;
   musicAudio.play().then(()=>{document.querySelector("#music-play").textContent="Ⅱ";}).catch(()=>{document.querySelector("#music-feedback").textContent="O navegador não conseguiu tocar este arquivo. Escolha outra gravação.";});
 }
@@ -236,8 +244,11 @@ document.querySelector("#search-submit").addEventListener("click", () => {
 });
 
 
-const radioAudio = document.querySelector("#radio-audio");
+const radioAudio = musicAudio;
 const radioStationsEl = document.querySelector("#radio-stations");
+const sharedPlayer = document.querySelector("#web-radio-player");
+app.querySelector(".app-shell").insertBefore(sharedPlayer, app.querySelector(".bottom-nav"));
+sharedPlayer.classList.add("shared-player");
 const radioState = document.querySelector("#radio-state");
 const radioSearch = document.querySelector("#radio-search");
 const radioPopular = document.querySelector("#radio-popular");
@@ -317,6 +328,8 @@ async function playRadio(station) {
   if(!stream) return;
   if(selectedRadio?.stationuuid===station.stationuuid && !radioAudio.paused) { radioAudio.pause(); return; }
   selectedRadio=station;
+  document.querySelector("#music-now-title").textContent=station.name;
+  document.querySelector("#music-now-artist").textContent=[station.state||"Brasil",(station.tags||"").split(",")[0],"Ao vivo"].filter(Boolean).join(" · ");
   document.querySelector("#radio-now-title").textContent=station.name;
   document.querySelector("#radio-now-subtitle").textContent=[station.state||"Brasil",(station.tags||"").split(",")[0]].filter(Boolean).join(" · ")+" · Ao vivo";
   document.querySelector("#full-radio-title").textContent=station.name;
