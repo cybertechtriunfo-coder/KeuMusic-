@@ -1,0 +1,54 @@
+name: KeuMusic Web Preview
+
+on:
+  push:
+    branches:
+      - feature/keumusic-web-client
+    paths:
+      - "keumusic-web/**"
+      - ".github/workflows/keumusic-web-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: keumusic-web-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout web branch
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: keumusic-web/package-lock.json
+      - name: Install dependencies
+        working-directory: keumusic-web
+        run: npm install
+      - name: Build website
+        working-directory: keumusic-web
+        run: npm run build -- --base=/KeuMusic-/
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Upload website artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: keumusic-web/dist
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Publish website
+        id: deployment
+        uses: actions/deploy-pages@v4
