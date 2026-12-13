@@ -12,6 +12,7 @@ let currentPage = "inicio";
 const pages = {
   inicio: { title: "Início", subtitle: "Sua música, do seu jeito." },
   explorar: { title: "Explorar", subtitle: "Descubra música, rádio e vídeos." },
+  musicas: { title: "Músicas", subtitle: "Pesquise e reproduza gravações disponíveis." },
   radio: { title: "Rádio KeuMusic Top", subtitle: "Estações e música ao vivo." },
   keutube: { title: "Keu Tube", subtitle: "Vídeos do YouTube · Pesquise e assista." },
   tv: { title: "KeuTV90", subtitle: "Sua televisão pela web." },
@@ -37,6 +38,7 @@ app.innerHTML = `
         <div class="section-title"><div><span class="overline">SEU KEUMUSIC</span><h2>Acesse seus espaços</h2></div></div>
         <div class="feature-grid">
           <button class="feature-card feature-radio" data-page="radio"><span class="feature-icon">◉</span><span class="feature-tag">AO VIVO</span><strong>Rádio KeuMusic Top</strong><small>Estações por estado e região</small><span class="card-arrow">↗</span></button>
+          <button class="feature-card feature-music" data-page="musicas"><span class="feature-icon">♫</span><strong>Músicas</strong><small>Buscar gravações e ouvir no site</small><span class="card-arrow">↗</span></button>
           <button class="feature-card feature-video" data-page="keutube"><span class="feature-icon">▶</span><strong>Keu Tube</strong><small>Vídeos do YouTube · Pesquise e assista</small><span class="card-arrow">↗</span></button>
           <button class="feature-card feature-tv" data-page="tv"><span class="feature-icon">▣</span><strong>KeuTV90</strong><small>Entre na programação</small><span class="card-arrow">↗</span></button>
           <button class="feature-card feature-ai" data-page="keuia"><span class="feature-icon">✧</span><strong>Keu IA</strong><small>Converse com seu assistente</small><span class="card-arrow">↗</span></button>
@@ -44,10 +46,12 @@ app.innerHTML = `
         <div class="section-title"><div><span class="overline">CONTINUE DESCOBRINDO</span><h2>Feito para você</h2></div></div>
         <div class="notice-panel"><span>♫</span><div><strong>Seu player está sendo conectado</strong><p>A interface do aplicativo está sendo adaptada. O catálogo e a reprodução serão ligados sem inventar faixas ou estações.</p></div></div>
       </section>
+      <section id="page-music" class="page"></section>
       <section id="page-explorar" class="page">
         <div class="search-panel"><label for="global-search">O que você quer encontrar?</label><div class="search-field"><span>⌕</span><input id="global-search" placeholder="Buscar músicas, artistas e vídeos..."><button id="search-submit">Buscar</button></div><p id="search-feedback">A busca web de músicas será conectada ao catálogo do KeuMusic.</p></div>
         <div class="feature-grid compact">
           <button class="feature-card feature-radio" data-page="radio"><span class="feature-icon">◉</span><strong>Rádio KeuMusic Top</strong><small>Rádios por estado</small></button>
+          <button class="feature-card feature-music" data-page="musicas"><span class="feature-icon">♫</span><strong>Músicas</strong><small>Ouvir gravações</small></button>
           <button class="feature-card feature-video" data-page="keutube"><span class="feature-icon">▶</span><strong>Keu Tube</strong><small>Pesquisar vídeos</small></button>
         </div>
       </section>
@@ -101,6 +105,7 @@ app.innerHTML = `
       <button class="nav-item active" data-page="inicio"><span>⌂</span><small>Início</small></button>
       <button class="nav-item" data-page="explorar"><span>⌕</span><small>Explorar</small></button>
       <button class="nav-item" data-page="radio"><span>◉</span><small>Rádio</small></button>
+      <button class="nav-item" data-page="musicas"><span>♫</span><small>Músicas</small></button>
       <button class="nav-item" data-page="keutube"><span>▶</span><small>Keu Tube</small></button>
       <button class="nav-item" data-page="tv"><span>▣</span><small>TV90</small></button>
       <button class="nav-item" data-page="keuia"><span>✧</span><small>Keu IA</small></button>
@@ -122,7 +127,66 @@ function showPage(page) {
 }
 document.querySelectorAll("[data-page]").forEach(el => el.addEventListener("click", () => showPage(el.dataset.page)));
 
-function openYoutubeSearch() {
+const musicPage = document.querySelector("#page-music");
+musicPage.innerHTML = `
+  <div class="search-panel"><label for="music-search">Buscar músicas e gravações</label><div class="search-field"><span>♫</span><input id="music-search" placeholder="Nome da música, artista ou estilo..."><button id="music-submit">Buscar</button></div><p>Acervo aberto do Wikimedia Commons. As faixas exibem seus créditos e licença.</p></div>
+  <div id="music-feedback" class="music-feedback" role="status">Pesquise uma música para encontrar gravações disponíveis.</div>
+  <div id="music-results" class="music-results"></div>
+  <section class="music-player" id="music-player"><div class="music-player-art">♫</div><div class="music-player-meta"><strong id="music-now-title">KeuMusic</strong><small id="music-now-artist">Escolha uma gravação para ouvir</small></div><button id="music-play" type="button" disabled aria-label="Reproduzir">▶</button><audio id="music-audio" preload="none"></audio></section>`;
+const musicAudio=document.querySelector("#music-audio");
+let musicItems=[];
+let activeMusic=null;
+function renderMusicResults(items){
+  const list=document.querySelector("#music-results");list.replaceChildren();
+  if(!items.length){list.innerHTML='<div class="station-loading">Nenhuma gravação encontrada. Tente outro termo.</div>';return;}
+  items.forEach(item=>{
+    const row=document.createElement("article");row.className="music-result";
+    const art=document.createElement("span");art.className="music-result-art";art.textContent="♫";
+    const info=document.createElement("span");info.className="music-result-info";
+    const title=document.createElement("strong");title.textContent=item.title.replace(/^File:/,"");
+    const artist=document.createElement("small");artist.textContent=item.artist||"Artista não informado";
+    const license=document.createElement("small");license.textContent=[item.license,item.terms].filter(Boolean).join(" · ")||"Consulte a página do arquivo";
+    info.append(title,artist,license);
+    const play=document.createElement("button");play.className="music-result-play";play.type="button";play.textContent="▶";play.setAttribute("aria-label","Ouvir "+title.textContent);
+    play.addEventListener("click",()=>playMusic(item));
+    row.append(art,info,play);list.append(row);
+  });
+}
+async function searchMusic(){
+  const q=document.querySelector("#music-search").value.trim();
+  const feedback=document.querySelector("#music-feedback");
+  if(!q){feedback.textContent="Digite o nome de uma música, artista ou estilo.";return;}
+  feedback.textContent="Buscando gravações no acervo aberto…";
+  document.querySelector("#music-results").replaceChildren();
+  try{
+    const params=new URLSearchParams({action:"query",generator:"search",gsrsearch:"filetype:audio "+q,gsrnamespace:"6",gsrlimit:"30",prop:"imageinfo",iiprop:"url|extmetadata",format:"json",origin:"*"});
+    const response=await fetch("https://commons.wikimedia.org/w/api.php?"+params.toString());
+    if(!response.ok)throw new Error("O acervo respondeu com erro ("+response.status+").");
+    const data=await response.json();
+    const pages=Object.values(data.query?.pages||{});
+    musicItems=pages.map(p=>{
+      const ii=p.imageinfo?.[0];const meta=ii?.extmetadata||{};
+      const clean=v=>(v?.value||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
+      return {title:p.title,url:ii?.url,mime:ii?.mime||"",artist:clean(meta.Artist)||clean(meta.Credit),license:clean(meta.LicenseShortName),terms:clean(meta.UsageTerms),page:ii?.descriptionurl};
+    }).filter(x=>x.url&&x.mime.startsWith("audio/"));
+    renderMusicResults(musicItems);
+    feedback.textContent=musicItems.length+" gravações encontradas no Wikimedia Commons. Confira os créditos e a licença de cada arquivo.";
+  }catch(error){feedback.textContent="Não foi possível buscar agora: "+(error.message||"falha de conexão")+". Tente novamente."; }
+}
+function playMusic(item){
+  activeMusic=item;musicAudio.src=item.url;musicAudio.load();
+  document.querySelector("#music-now-title").textContent=item.title.replace(/^File:/,"");
+  document.querySelector("#music-now-artist").textContent=[item.artist,item.license].filter(Boolean).join(" · ");
+  document.querySelector("#music-play").disabled=false;
+  musicAudio.play().then(()=>{document.querySelector("#music-play").textContent="Ⅱ";}).catch(()=>{document.querySelector("#music-feedback").textContent="O navegador não conseguiu tocar este arquivo. Escolha outra gravação.";});
+}
+document.querySelector("#music-submit").addEventListener("click",searchMusic);
+document.querySelector("#music-search").addEventListener("keydown",e=>{if(e.key==="Enter")searchMusic();});
+document.querySelector("#music-play").addEventListener("click",async()=>{if(musicAudio.paused){try{await musicAudio.play();}catch{document.querySelector("#music-feedback").textContent="Não foi possível retomar a reprodução.";}}else musicAudio.pause();});
+musicAudio.addEventListener("play",()=>document.querySelector("#music-play").textContent="Ⅱ");
+musicAudio.addEventListener("pause",()=>document.querySelector("#music-play").textContent="▶");
+musicAudio.addEventListener("error",()=>{document.querySelector("#music-feedback").textContent="Esta gravação não está disponível para reprodução direta. Escolha outra faixa.";});
+\nfunction openYoutubeSearch() {
   const query = document.querySelector("#youtube-search").value.trim();
   if (!query) return;
   window.open("https://www.youtube.com/results?search_query=" + encodeURIComponent(query), "_blank", "noopener");
