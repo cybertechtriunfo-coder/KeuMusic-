@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - keumusic-audio-engine
+      - fix/keumusic-qkeumusic-centered-20261213
   pull_request:
     branches:
       - main
+      - fix/keumusic-home-handle-radio-player-20261212
   workflow_dispatch:
 
 jobs:
