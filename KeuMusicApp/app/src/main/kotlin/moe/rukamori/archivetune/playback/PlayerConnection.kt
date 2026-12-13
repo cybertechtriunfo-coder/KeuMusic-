@@ -343,9 +343,17 @@ class PlayerConnection(
             service.requestTogetherControl(moe.rukamori.archivetune.together.ControlAction.SkipNext)
             return
         }
-        player.seekToNext()
-        player.prepare()
-        player.playWhenReady = true
+
+        // Use the explicit next-item command only when it points to a different
+        // queue entry. Otherwise ask the queue paginator to load the next batch.
+        val currentIndex = player.currentMediaItemIndex
+        val nextIndex = player.nextMediaItemIndex
+        if (nextIndex != C.INDEX_UNSET && nextIndex != currentIndex) {
+            player.seekToNextMediaItem()
+            player.playWhenReady = true
+        } else {
+            service.requestQueuePagination()
+        }
     }
 
     fun seekToPrevious() {
@@ -354,9 +362,18 @@ class PlayerConnection(
             service.requestTogetherControl(moe.rukamori.archivetune.together.ControlAction.SkipPrevious)
             return
         }
-        player.seekToPrevious()
-        player.prepare()
-        player.playWhenReady = true
+
+        // At the first item, restore the previous Spotify queue page when one
+        // exists; otherwise restart the current song instead of silently no-oping.
+        val currentIndex = player.currentMediaItemIndex
+        val previousIndex = player.previousMediaItemIndex
+        if (previousIndex != C.INDEX_UNSET && previousIndex != currentIndex) {
+            player.seekToPreviousMediaItem()
+            player.playWhenReady = true
+        } else if (!service.requestPreviousQueuePage()) {
+            player.seekTo(0L)
+            player.playWhenReady = true
+        }
     }
 
     override fun onPlaybackStateChanged(state: Int) {
