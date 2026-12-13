@@ -138,12 +138,12 @@ function isHttpUrl(value) { try { const url = new URL(value); return url.protoco
 const normalizeRadioText = value => (value || "").normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR").trim();
 function filteredRadios() {
   const state = radioState.value;
-  const q = radioSearch.value.trim().toLocaleLowerCase("pt-BR");
+  const q = normalizeRadioText(radioSearch.value);
   return radioStations.filter(s => {
     const stateOk = !state || normalizeRadioText(s.state) === normalizeRadioText(state);
-    const queryOk = !q || [s.name,s.state,s.tags].join(" ").toLocaleLowerCase("pt-BR").includes(q);
+    const queryOk = !q || normalizeRadioText([s.name,s.state,s.tags].join(" ")).includes(q);
     return stateOk && queryOk;
-  }).sort((a,b) => radioPopular.checked ? b.clickcount-a.clickcount : a.name.localeCompare(b.name,"pt-BR"));
+  }).sort((a,b) => radioPopular.checked ? Number(b.clickcount||0)-Number(a.clickcount||0) : a.name.localeCompare(b.name,"pt-BR"));
 }
 function renderRadios() {
   const list = filteredRadios();
@@ -167,18 +167,28 @@ function renderRadios() {
 }
 async function loadRadios() {
   radioCount.textContent="Carregando emissoras...";
-  try {
-    const response=await fetch("https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/BR?limit=5000&order=clickcount&reverse=true&hidebroken=true",{headers:{"User-Agent":"KeuMusic-Web/1.0"}});
-    if(!response.ok) throw new Error("Diretório de rádios indisponível ("+response.status+").");
-    const data=await response.json();
-    radioStations=data.filter(s=>s.name && isHttpUrl(s.url_resolved||s.url)).filter(s=>s.lastcheckok!==0).map(s=>({...s,city:""}));
-    renderRadios();
-    radioError.textContent="";
-  } catch(error) {
-    radioCount.textContent="Não foi possível carregar";
-    radioError.textContent=error.message+" Verifique a conexão e tente recarregar a página.";
-    radioStationsEl.innerHTML='<div class="station-loading">As emissoras não puderam ser carregadas agora.</div>';
+  radioError.textContent="";
+  const servers=["https://de1.api.radio-browser.info","https://nl1.api.radio-browser.info","https://at1.api.radio-browser.info"];
+  let lastError;
+  for (const server of servers) {
+    try {
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),12000);
+      let response;
+      try {
+        response=await fetch(server+"/json/stations/bycountrycodeexact/BR?limit=5000&order=clickcount&reverse=true&hidebroken=true",{signal:controller.signal});
+      } finally { clearTimeout(timeout); }
+      if(!response.ok) throw new Error("Diretório indisponível ("+response.status+").");
+      const data=await response.json();
+      radioStations=data.filter(s=>s.name && isHttpUrl(s.url_resolved||s.url)).filter(s=>s.lastcheckok!==0);
+      if(!radioStations.length) throw new Error("O diretório não retornou emissoras brasileiras.");
+      renderRadios();
+      return;
+    } catch(error) { lastError=error; }
   }
+  radioCount.textContent="Não foi possível carregar";
+  radioError.textContent=(lastError?.name==="AbortError" ? "A busca de emissoras demorou demais." : lastError?.message||"Diretório de rádios indisponível.")+" Tente novamente quando a conexão estiver estável.";
+  radioStationsEl.innerHTML='<div class="station-loading">As emissoras não puderam ser carregadas agora.</div>';
 }
 async function playRadio(station) {
   const stream=station.url_resolved||station.url;
@@ -186,7 +196,7 @@ async function playRadio(station) {
   if(selectedRadio?.stationuuid===station.stationuuid && !radioAudio.paused) { radioAudio.pause(); return; }
   selectedRadio=station;
   document.querySelector("#radio-now-title").textContent=station.name;
-  document.querySelector("#radio-now-subtitle").textContent=[station.city||station.state||"Brasil",(station.tags||"").split(",")[0]].filter(Boolean).join(" · ")+" · Ao vivo";
+  document.querySelector("#radio-now-subtitle").textContent=[station.state||"Brasil",(station.tags||"").split(",")[0]].filter(Boolean).join(" · ")+" · Ao vivo";
   radioAudio.src=stream;
   radioAudio.load();
   radioPlay.disabled=false;
