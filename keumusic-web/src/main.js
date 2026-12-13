@@ -147,6 +147,7 @@ function renderMusicResults(items){
     const artist=document.createElement("small");artist.textContent=item.artist||"Artista não informado";
     const license=document.createElement("small");license.textContent=[item.license,item.terms].filter(Boolean).join(" · ")||"Consulte a página do arquivo";
     info.append(title,artist,license);
+    if(item.page){const source=document.createElement("a");source.href=item.page;source.target="_blank";source.rel="noopener noreferrer";source.textContent="Créditos e licença";source.className="music-source-link";info.append(source);}
     const play=document.createElement("button");play.className="music-result-play";play.type="button";play.textContent="▶";play.setAttribute("aria-label","Ouvir "+title.textContent);
     play.addEventListener("click",()=>playMusic(item));
     row.append(art,info,play);list.append(row);
