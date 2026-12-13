@@ -59,9 +59,19 @@ app.innerHTML = `
           <div class="web-player" id="web-radio-player">
             <div class="web-player-art">♫</div>
             <div class="web-player-info"><strong id="radio-now-title">Nenhuma rádio selecionada</strong><small id="radio-now-subtitle">Escolha uma emissora para começar</small></div>
+            <button id="radio-expand" class="player-expand" aria-label="Abrir player completo" disabled>⛶</button>
             <button id="radio-play" class="player-toggle" aria-label="Reproduzir rádio" disabled>▶</button>
             <audio id="radio-audio" preload="none"></audio>
           </div>
+          <section id="radio-fullscreen" class="radio-fullscreen" aria-hidden="true">
+            <button id="radio-collapse" class="player-collapse" aria-label="Fechar player">⌄</button>
+            <div class="full-player-art">♫<span>KEUMUSIC TOP</span></div>
+            <span class="eyebrow">RÁDIO AO VIVO</span>
+            <h2 id="full-radio-title">Nenhuma rádio selecionada</h2>
+            <p id="full-radio-subtitle">Escolha uma emissora para começar</p>
+            <div class="live-indicator"><i></i> TRANSMISSÃO AO VIVO</div>
+            <div class="full-player-controls"><button id="full-radio-play" class="player-toggle" aria-label="Reproduzir rádio" disabled>▶</button></div>
+          </section>
         </div>
       </section>
       <section id="page-keutube" class="page">
@@ -131,6 +141,13 @@ const radioPopular = document.querySelector("#radio-popular");
 const radioCount = document.querySelector("#radio-count");
 const radioError = document.querySelector("#radio-error");
 const radioPlay = document.querySelector("#radio-play");
+const radioExpand = document.querySelector("#radio-expand");
+const radioFullscreen = document.querySelector("#radio-fullscreen");
+const fullRadioPlay = document.querySelector("#full-radio-play");
+function setRadioFullscreen(open) { radioFullscreen.classList.toggle("open", open); radioFullscreen.setAttribute("aria-hidden", String(!open)); document.body.classList.toggle("player-open", open); }
+document.querySelector("#radio-collapse").addEventListener("click", () => setRadioFullscreen(false));
+radioExpand.addEventListener("click", () => setRadioFullscreen(true));
+fullRadioPlay.addEventListener("click", () => radioPlay.click());
 let radioStations = [];
 let selectedRadio = null;
 let radioBusy = false;
@@ -197,6 +214,9 @@ async function playRadio(station) {
   selectedRadio=station;
   document.querySelector("#radio-now-title").textContent=station.name;
   document.querySelector("#radio-now-subtitle").textContent=[station.state||"Brasil",(station.tags||"").split(",")[0]].filter(Boolean).join(" · ")+" · Ao vivo";
+  document.querySelector("#full-radio-title").textContent=station.name;
+  document.querySelector("#full-radio-subtitle").textContent=[station.state||"Brasil",(station.tags||"").split(",")[0]].filter(Boolean).join(" · ");
+  radioExpand.disabled=false; fullRadioPlay.disabled=false;
   radioAudio.src=stream;
   radioAudio.load();
   radioPlay.disabled=false;
@@ -204,8 +224,8 @@ async function playRadio(station) {
   catch { radioError.textContent="Não foi possível iniciar esta transmissão. Tente outra emissora."; }
   renderRadios();
 }
-radioAudio.addEventListener("play",()=>{radioPlay.textContent="Ⅱ";radioPlay.setAttribute("aria-label","Pausar rádio");});
-radioAudio.addEventListener("pause",()=>{radioPlay.textContent="▶";radioPlay.setAttribute("aria-label","Reproduzir rádio");renderRadios();});
+radioAudio.addEventListener("play",()=>{radioPlay.textContent="Ⅱ";fullRadioPlay.textContent="Ⅱ";radioPlay.setAttribute("aria-label","Pausar rádio");fullRadioPlay.setAttribute("aria-label","Pausar rádio");});
+radioAudio.addEventListener("pause",()=>{radioPlay.textContent="▶";fullRadioPlay.textContent="▶";radioPlay.setAttribute("aria-label","Reproduzir rádio");fullRadioPlay.setAttribute("aria-label","Reproduzir rádio");renderRadios();});
 radioAudio.addEventListener("error",()=>{radioError.textContent="Esta emissora não está transmitindo no momento. Escolha outra.";});
 radioPlay.addEventListener("click",async()=>{if(radioAudio.paused){try{await radioAudio.play();}catch{radioError.textContent="Não foi possível retomar a transmissão.";}}else radioAudio.pause();});
 radioState.addEventListener("change",renderRadios);
