@@ -51,7 +51,18 @@ app.innerHTML = `
       <section id="page-radio" class="page">
         <div class="radio-hero"><div class="radio-cover"><span>♫</span><small>KEUMUSIC TOP</small></div><div><span class="eyebrow">RÁDIO OFICIAL</span><h2>Rádio KeuMusic Top</h2><p>Escolha sua região para encontrar as estações.</p></div></div>
         <div class="form-row"><label for="radio-state">Estado</label><select id="radio-state"><option value="">Selecione um estado</option><option value="GO">Goiás</option><option value="SP">São Paulo</option><option value="RJ">Rio de Janeiro</option><option value="MG">Minas Gerais</option><option value="DF">Distrito Federal</option></select></div>
-        <div class="notice-panel"><span>◉</span><div><strong>Catálogo de estações pendente</strong><p>A tela e a seleção de estado já estão preparadas. Para tocar ao vivo, precisamos importar as URLs oficiais das estações e conectar o mesmo componente de player do app.</p></div></div>
+        <div class="radio-controls">
+          <div class="radio-filter"><label for="radio-search">Pesquisar emissora</label><input id="radio-search" placeholder="Nome da rádio, cidade ou estilo..."></div>
+          <div class="radio-filter-row"><label class="radio-check"><input id="radio-popular" type="checkbox" checked> Mais ouvidas primeiro</label><span id="radio-count">Carregando emissoras...</span></div>
+          <div id="radio-error" class="radio-feedback" role="status"></div>
+          <div id="radio-stations" class="station-list"><div class="station-loading">Buscando rádios brasileiras...</div></div>
+          <div class="web-player" id="web-radio-player">
+            <div class="web-player-art">♫</div>
+            <div class="web-player-info"><strong id="radio-now-title">Nenhuma rádio selecionada</strong><small id="radio-now-subtitle">Escolha uma emissora para começar</small></div>
+            <button id="radio-play" class="player-toggle" aria-label="Reproduzir rádio" disabled>▶</button>
+            <audio id="radio-audio" preload="none"></audio>
+          </div>
+        </div>
       </section>
       <section id="page-keutube" class="page">
         <div class="search-panel"><label for="youtube-search">Pesquisar no Keu Tube</label><div class="search-field"><span>▶</span><input id="youtube-search" placeholder="Digite o nome do vídeo..."><button id="youtube-submit">Pesquisar</button></div><p>Os resultados abrem no YouTube. A incorporação direta será adicionada quando a busca segura estiver conectada.</p></div>
@@ -110,6 +121,93 @@ document.querySelector("#search-submit").addEventListener("click", () => {
   document.querySelector("#youtube-search").value = query;
   showPage("keutube");
 });
+
+
+const radioAudio = document.querySelector("#radio-audio");
+const radioStationsEl = document.querySelector("#radio-stations");
+const radioState = document.querySelector("#radio-state");
+const radioSearch = document.querySelector("#radio-search");
+const radioPopular = document.querySelector("#radio-popular");
+const radioCount = document.querySelector("#radio-count");
+const radioError = document.querySelector("#radio-error");
+const radioPlay = document.querySelector("#radio-play");
+let radioStations = [];
+let selectedRadio = null;
+let radioBusy = false;
+const radioCity = name => {
+  const n = name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+  if (/trindade/.test(n)) return "Trindade";
+  if (/aparecida|garavelo/.test(n)) return "Aparecida de Goiânia";
+  if (/anapolis/.test(n)) return "Anápolis";
+  if (/goiania|interativa|terra fm|alpha fm|positiva|jovem pan|cbn/.test(n)) return "Goiânia";
+  return "";
+};
+function filteredRadios() {
+  const state = radioState.value;
+  const q = radioSearch.value.trim().toLocaleLowerCase("pt-BR");
+  return radioStations.filter(s => {
+    const stateOk = !state || (s.state || "").toLocaleLowerCase("pt-BR").includes(state.toLocaleLowerCase("pt-BR")) || (state === "GO" && !!s.city);
+    const queryOk = !q || [s.name,s.state,s.city,s.tags].join(" ").toLocaleLowerCase("pt-BR").includes(q);
+    return stateOk && queryOk;
+  }).sort((a,b) => radioPopular.checked ? b.clickcount-a.clickcount : a.name.localeCompare(b.name,"pt-BR"));
+}
+function renderRadios() {
+  const list = filteredRadios();
+  radioCount.textContent = list.length + " emissoras";
+  if (!list.length) { radioStationsEl.innerHTML = '<div class="station-loading">Nenhuma emissora encontrada para esse filtro.</div>'; return; }
+  radioStationsEl.replaceChildren();
+  list.slice(0,160).forEach(station => {
+    const button = document.createElement("button");
+    button.className = "station-row" + (selectedRadio?.stationuuid === station.stationuuid ? " selected" : "");
+    const art = document.createElement("span"); art.className = "station-art";
+    if (station.favicon && /^https?:\\/\\//i.test(station.favicon)) { const img=document.createElement("img"); img.src=station.favicon; img.alt=""; img.loading="lazy"; img.onerror=()=>{img.remove();art.textContent="♫";}; art.append(img); } else art.textContent="♫";
+    const info=document.createElement("span"); info.className="station-info";
+    const name=document.createElement("strong"); name.textContent=station.name;
+    const meta=document.createElement("small"); meta.textContent=[station.city || station.state || "Brasil",(station.tags||"").split(",")[0]].filter(Boolean).join(" · ");
+    info.append(name,meta);
+    const action=document.createElement("span"); action.className="station-action"; action.textContent=selectedRadio?.stationuuid===station.stationuuid && !radioAudio.paused ? "Ⅱ" : "▶";
+    button.append(art,info,action);
+    button.addEventListener("click",()=>playRadio(station));
+    radioStationsEl.append(button);
+  });
+}
+async function loadRadios() {
+  radioCount.textContent="Carregando emissoras...";
+  try {
+    const response=await fetch("https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/BR?limit=5000&order=clickcount&reverse=true&hidebroken=true",{headers:{"User-Agent":"KeuMusic-Web/1.0"}});
+    if(!response.ok) throw new Error("Diretório de rádios indisponível ("+response.status+").");
+    const data=await response.json();
+    radioStations=data.filter(s=>s.name && (s.url_resolved||s.url) && /^https?:\\/\\//i.test(s.url_resolved||s.url)).filter(s=>s.lastcheckok!==0).map(s=>({...s,city:radioCity(s.name)}));
+    renderRadios();
+    radioError.textContent="";
+  } catch(error) {
+    radioCount.textContent="Não foi possível carregar";
+    radioError.textContent=error.message+" Verifique a conexão e tente recarregar a página.";
+    radioStationsEl.innerHTML='<div class="station-loading">As emissoras não puderam ser carregadas agora.</div>';
+  }
+}
+async function playRadio(station) {
+  const stream=station.url_resolved||station.url;
+  if(!stream) return;
+  if(selectedRadio?.stationuuid===station.stationuuid && !radioAudio.paused) { radioAudio.pause(); return; }
+  selectedRadio=station;
+  document.querySelector("#radio-now-title").textContent=station.name;
+  document.querySelector("#radio-now-subtitle").textContent=[station.city||station.state||"Brasil",(station.tags||"").split(",")[0]].filter(Boolean).join(" · ")+" · Ao vivo";
+  radioAudio.src=stream;
+  radioAudio.load();
+  radioPlay.disabled=false;
+  try { await radioAudio.play(); radioError.textContent=""; }
+  catch { radioError.textContent="Não foi possível iniciar esta transmissão. Tente outra emissora."; }
+  renderRadios();
+}
+radioAudio.addEventListener("play",()=>{radioPlay.textContent="Ⅱ";radioPlay.setAttribute("aria-label","Pausar rádio");});
+radioAudio.addEventListener("pause",()=>{radioPlay.textContent="▶";radioPlay.setAttribute("aria-label","Reproduzir rádio");renderRadios();});
+radioAudio.addEventListener("error",()=>{radioError.textContent="Esta emissora não está transmitindo no momento. Escolha outra.";});
+radioPlay.addEventListener("click",async()=>{if(radioAudio.paused){try{await radioAudio.play();}catch{radioError.textContent="Não foi possível retomar a transmissão.";}}else radioAudio.pause();});
+radioState.addEventListener("change",renderRadios);
+radioSearch.addEventListener("input",renderRadios);
+radioPopular.addEventListener("change",renderRadios);
+loadRadios();
 
 const conversation = document.querySelector("#conversation");
 const input = document.querySelector("#message");
