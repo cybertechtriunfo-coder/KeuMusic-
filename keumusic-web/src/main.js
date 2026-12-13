@@ -130,7 +130,7 @@ function openYoutubeSearch() {
 function getYoutubeVideoId(value) {
   try {
     const url = new URL(value.trim());
-    const host = url.hostname.toLowerCase().replace(/^www\\./, "");
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
     if (host === "youtu.be") return url.pathname.split("/").filter(Boolean)[0] || null;
     if (!["youtube.com","m.youtube.com","music.youtube.com","youtube-nocookie.com"].includes(host)) return null;
     if (url.pathname === "/watch") return url.searchParams.get("v");
