@@ -65,3 +65,4 @@ body.player-open{overflow:hidden}
 .music-player-art{width:42px;height:42px;border-radius:10px;display:grid;place-items:center;font-size:23px;flex:none}
 .music-player audio{display:none}
 @media(max-width:600px){.music-player{bottom:76px}.music-result{padding:10px}}
+.music-source-link{width:max-content;color:#00d9ff;font-size:10px;text-decoration:underline;text-underline-offset:2px;margin-top:2px}
