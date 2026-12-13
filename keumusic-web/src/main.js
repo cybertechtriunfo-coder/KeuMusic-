@@ -134,6 +134,7 @@ const radioPlay = document.querySelector("#radio-play");
 let radioStations = [];
 let selectedRadio = null;
 let radioBusy = false;
+function isHttpUrl(value) { try { const url = new URL(value); return url.protocol === "http:" || url.protocol === "https:"; } catch { return false; } }
 const normalizeRadioText = value => (value || "").normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR").trim();
 function filteredRadios() {
   const state = radioState.value;
@@ -153,7 +154,7 @@ function renderRadios() {
     const button = document.createElement("button");
     button.className = "station-row" + (selectedRadio?.stationuuid === station.stationuuid ? " selected" : "");
     const art = document.createElement("span"); art.className = "station-art";
-    if (station.favicon && /^https?:\\/\\//i.test(station.favicon)) { const img=document.createElement("img"); img.src=station.favicon; img.alt=""; img.loading="lazy"; img.onerror=()=>{img.remove();art.textContent="♫";}; art.append(img); } else art.textContent="♫";
+    if (isHttpUrl(station.favicon)) { const img=document.createElement("img"); img.src=station.favicon; img.alt=""; img.loading="lazy"; img.onerror=()=>{img.remove();art.textContent="♫";}; art.append(img); } else art.textContent="♫";
     const info=document.createElement("span"); info.className="station-info";
     const name=document.createElement("strong"); name.textContent=station.name;
     const meta=document.createElement("small"); meta.textContent=[station.state || "Brasil",(station.tags||"").split(",")[0]].filter(Boolean).join(" · ");
@@ -170,7 +171,7 @@ async function loadRadios() {
     const response=await fetch("https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/BR?limit=5000&order=clickcount&reverse=true&hidebroken=true",{headers:{"User-Agent":"KeuMusic-Web/1.0"}});
     if(!response.ok) throw new Error("Diretório de rádios indisponível ("+response.status+").");
     const data=await response.json();
-    radioStations=data.filter(s=>s.name && (s.url_resolved||s.url) && /^https?:\\/\\//i.test(s.url_resolved||s.url)).filter(s=>s.lastcheckok!==0).map(s=>({...s,city:""}));
+    radioStations=data.filter(s=>s.name && isHttpUrl(s.url_resolved||s.url)).filter(s=>s.lastcheckok!==0).map(s=>({...s,city:""}));
     renderRadios();
     radioError.textContent="";
   } catch(error) {
