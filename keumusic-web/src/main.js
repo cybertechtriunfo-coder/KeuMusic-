@@ -50,7 +50,7 @@ app.innerHTML = `
       </section>
       <section id="page-radio" class="page">
         <div class="radio-hero"><div class="radio-cover"><span>♫</span><small>KEUMUSIC TOP</small></div><div><span class="eyebrow">RÁDIO OFICIAL</span><h2>Rádio KeuMusic Top</h2><p>Escolha sua região para encontrar as estações.</p></div></div>
-        <div class="form-row"><label for="radio-state">Estado</label><select id="radio-state"><option value="">Selecione um estado</option><option value="GO">Goiás</option><option value="SP">São Paulo</option><option value="RJ">Rio de Janeiro</option><option value="MG">Minas Gerais</option><option value="DF">Distrito Federal</option></select></div>
+        <div class="form-row"><label for="radio-state">Estado</label><select id="radio-state"><option value="">Todos os estados</option><option value="Acre">Acre</option><option value="Alagoas">Alagoas</option><option value="Amapá">Amapá</option><option value="Amazonas">Amazonas</option><option value="Bahia">Bahia</option><option value="Ceará">Ceará</option><option value="Distrito Federal">Distrito Federal</option><option value="Espírito Santo">Espírito Santo</option><option value="Goiás">Goiás</option><option value="Maranhão">Maranhão</option><option value="Mato Grosso">Mato Grosso</option><option value="Mato Grosso do Sul">Mato Grosso do Sul</option><option value="Minas Gerais">Minas Gerais</option><option value="Pará">Pará</option><option value="Paraíba">Paraíba</option><option value="Paraná">Paraná</option><option value="Pernambuco">Pernambuco</option><option value="Piauí">Piauí</option><option value="Rio de Janeiro">Rio de Janeiro</option><option value="Rio Grande do Norte">Rio Grande do Norte</option><option value="Rio Grande do Sul">Rio Grande do Sul</option><option value="Rondônia">Rondônia</option><option value="Roraima">Roraima</option><option value="Santa Catarina">Santa Catarina</option><option value="São Paulo">São Paulo</option><option value="Sergipe">Sergipe</option><option value="Tocantins">Tocantins</option></select></div>
         <div class="radio-controls">
           <div class="radio-filter"><label for="radio-search">Pesquisar emissora</label><input id="radio-search" placeholder="Nome da rádio, cidade ou estilo..."></div>
           <div class="radio-filter-row"><label class="radio-check"><input id="radio-popular" type="checkbox" checked> Mais ouvidas primeiro</label><span id="radio-count">Carregando emissoras...</span></div>
@@ -134,20 +134,13 @@ const radioPlay = document.querySelector("#radio-play");
 let radioStations = [];
 let selectedRadio = null;
 let radioBusy = false;
-const radioCity = name => {
-  const n = name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
-  if (/trindade/.test(n)) return "Trindade";
-  if (/aparecida|garavelo/.test(n)) return "Aparecida de Goiânia";
-  if (/anapolis/.test(n)) return "Anápolis";
-  if (/goiania|interativa|terra fm|alpha fm|positiva|jovem pan|cbn/.test(n)) return "Goiânia";
-  return "";
-};
+const normalizeRadioText = value => (value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("pt-BR").trim();
 function filteredRadios() {
   const state = radioState.value;
   const q = radioSearch.value.trim().toLocaleLowerCase("pt-BR");
   return radioStations.filter(s => {
-    const stateOk = !state || (s.state || "").toLocaleLowerCase("pt-BR").includes(state.toLocaleLowerCase("pt-BR")) || (state === "GO" && !!s.city);
-    const queryOk = !q || [s.name,s.state,s.city,s.tags].join(" ").toLocaleLowerCase("pt-BR").includes(q);
+    const stateOk = !state || normalizeRadioText(s.state) === normalizeRadioText(state);
+    const queryOk = !q || [s.name,s.state,s.tags].join(" ").toLocaleLowerCase("pt-BR").includes(q);
     return stateOk && queryOk;
   }).sort((a,b) => radioPopular.checked ? b.clickcount-a.clickcount : a.name.localeCompare(b.name,"pt-BR"));
 }
@@ -163,7 +156,7 @@ function renderRadios() {
     if (station.favicon && /^https?:\\/\\//i.test(station.favicon)) { const img=document.createElement("img"); img.src=station.favicon; img.alt=""; img.loading="lazy"; img.onerror=()=>{img.remove();art.textContent="♫";}; art.append(img); } else art.textContent="♫";
     const info=document.createElement("span"); info.className="station-info";
     const name=document.createElement("strong"); name.textContent=station.name;
-    const meta=document.createElement("small"); meta.textContent=[station.city || station.state || "Brasil",(station.tags||"").split(",")[0]].filter(Boolean).join(" · ");
+    const meta=document.createElement("small"); meta.textContent=[station.state || "Brasil",(station.tags||"").split(",")[0]].filter(Boolean).join(" · ");
     info.append(name,meta);
     const action=document.createElement("span"); action.className="station-action"; action.textContent=selectedRadio?.stationuuid===station.stationuuid && !radioAudio.paused ? "Ⅱ" : "▶";
     button.append(art,info,action);
@@ -177,7 +170,7 @@ async function loadRadios() {
     const response=await fetch("https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/BR?limit=5000&order=clickcount&reverse=true&hidebroken=true",{headers:{"User-Agent":"KeuMusic-Web/1.0"}});
     if(!response.ok) throw new Error("Diretório de rádios indisponível ("+response.status+").");
     const data=await response.json();
-    radioStations=data.filter(s=>s.name && (s.url_resolved||s.url) && /^https?:\\/\\//i.test(s.url_resolved||s.url)).filter(s=>s.lastcheckok!==0).map(s=>({...s,city:radioCity(s.name)}));
+    radioStations=data.filter(s=>s.name && (s.url_resolved||s.url) && /^https?:\\/\\//i.test(s.url_resolved||s.url)).filter(s=>s.lastcheckok!==0).map(s=>({...s,city:""}));
     renderRadios();
     radioError.textContent="";
   } catch(error) {
