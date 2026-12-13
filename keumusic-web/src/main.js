@@ -78,8 +78,10 @@ app.innerHTML = `
         </div>
       </section>
       <section id="page-keutube" class="page">
-        <div class="search-panel"><label for="youtube-search">Pesquisar no Keu Tube</label><div class="search-field"><span>▶</span><input id="youtube-search" placeholder="Digite o nome do vídeo..."><button id="youtube-submit">Pesquisar</button></div><p>Os resultados abrem no YouTube. A incorporação direta será adicionada quando a busca segura estiver conectada.</p></div>
-        <div class="notice-panel"><span>▶</span><div><strong>Keu Tube</strong><p>Pesquisa pronta para receber a integração. Nenhum vídeo falso ou player vazio será apresentado como funcional.</p></div></div>
+        <div class="search-panel"><label for="youtube-search">Pesquisar no Keu Tube</label><div class="search-field"><span>▶</span><input id="youtube-search" placeholder="Digite o nome do vídeo..."><button id="youtube-submit">Pesquisar</button></div><p>A pesquisa abre os resultados do YouTube. Se já tiver o link de um vídeo, cole abaixo para assistir dentro do KeuMusic.</p></div>
+        <div class="search-panel video-link-panel"><label for="youtube-link">Assistir vídeo pelo link</label><div class="search-field"><span>↗</span><input id="youtube-link" inputmode="url" placeholder="Cole um link do YouTube..."><button id="youtube-load">Assistir</button></div><p id="youtube-feedback" role="status">Aceita links youtube.com e youtu.be. O vídeo será aberto no player incorporado oficial.</p></div>
+        <div id="youtube-player-wrap" class="youtube-player-wrap" hidden><div class="youtube-player-head"><strong id="youtube-playing-title">Keu Tube</strong><button id="youtube-close" type="button" aria-label="Fechar vídeo">✕</button></div><div class="youtube-player-frame"><iframe id="youtube-player" title="Player Keu Tube" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div></div>
+        <div class="notice-panel"><span>▶</span><div><strong>Keu Tube</strong><p>O player incorporado funciona com um link direto de vídeo. A busca automática de resultados ainda depende de uma integração de catálogo/API.</p></div></div>
       </section>
       <section id="page-tv" class="page">
         <div class="tv-toolbar"><div><span class="eyebrow">TRANSMISSÃO WEB</span><h2>KeuTV90</h2></div><a class="primary-button link-button" href="https://keutv90.pages.dev/" target="_blank" rel="noopener">Abrir em nova guia ↗</a></div>
@@ -125,8 +127,40 @@ function openYoutubeSearch() {
   if (!query) return;
   window.open("https://www.youtube.com/results?search_query=" + encodeURIComponent(query), "_blank", "noopener");
 }
+function getYoutubeVideoId(value) {
+  try {
+    const url = new URL(value.trim());
+    const host = url.hostname.toLowerCase().replace(/^www\\./, "");
+    if (host === "youtu.be") return url.pathname.split("/").filter(Boolean)[0] || null;
+    if (!["youtube.com","m.youtube.com","music.youtube.com","youtube-nocookie.com"].includes(host)) return null;
+    if (url.pathname === "/watch") return url.searchParams.get("v");
+    const parts = url.pathname.split("/").filter(Boolean);
+    if (["embed","shorts","live"].includes(parts[0])) return parts[1] || null;
+  } catch {}
+  return null;
+}
+function loadYoutubeVideo() {
+  const field = document.querySelector("#youtube-link");
+  const feedback = document.querySelector("#youtube-feedback");
+  const id = getYoutubeVideoId(field.value);
+  if (!id || !/^[a-zA-Z0-9_-]{11}$/.test(id)) {
+    feedback.textContent = "Link inválido. Cole um endereço de vídeo do YouTube (youtube.com ou youtu.be).";
+    return;
+  }
+  const player = document.querySelector("#youtube-player");
+  player.src = "https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&rel=0";
+  document.querySelector("#youtube-playing-title").textContent = "Keu Tube · vídeo selecionado";
+  document.querySelector("#youtube-player-wrap").hidden = false;
+  feedback.textContent = "Vídeo carregado no player do KeuMusic.";
+}
 document.querySelector("#youtube-submit").addEventListener("click", openYoutubeSearch);
 document.querySelector("#youtube-search").addEventListener("keydown", e => { if (e.key === "Enter") openYoutubeSearch(); });
+document.querySelector("#youtube-load").addEventListener("click", loadYoutubeVideo);
+document.querySelector("#youtube-link").addEventListener("keydown", e => { if (e.key === "Enter") loadYoutubeVideo(); });
+document.querySelector("#youtube-close").addEventListener("click", () => {
+  document.querySelector("#youtube-player").src = "";
+  document.querySelector("#youtube-player-wrap").hidden = true;
+});
 document.querySelector("#search-submit").addEventListener("click", () => {
   const query = document.querySelector("#global-search").value.trim();
   if (!query) return;
