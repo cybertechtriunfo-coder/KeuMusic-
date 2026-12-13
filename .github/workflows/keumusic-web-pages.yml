@@ -1,6 +1,12 @@
 name: KeuMusic Web Preview
 
 on:
+  push:
+    branches:
+      - feature/keumusic-web-client
+    paths:
+      - "keumusic-web/**"
+      - ".github/workflows/keumusic-web-pages.yml"
   workflow_dispatch:
 
 permissions:
