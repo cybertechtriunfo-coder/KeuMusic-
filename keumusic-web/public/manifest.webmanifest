@@ -1,0 +1,13 @@
+{
+  "id": "/KeuMusic-/",
+  "name": "KeuMusic",
+  "short_name": "KeuMusic",
+  "description": "KeuMusic — música, rádio e Keu IA.",
+  "lang": "pt-BR",
+  "start_url": "/KeuMusic-/",
+  "scope": "/KeuMusic-/",
+  "display": "standalone",
+  "background_color": "#080d13",
+  "theme_color": "#080d13",
+  "categories": ["music", "entertainment"]
+}
