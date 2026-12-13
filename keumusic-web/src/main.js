@@ -134,7 +134,7 @@ const radioPlay = document.querySelector("#radio-play");
 let radioStations = [];
 let selectedRadio = null;
 let radioBusy = false;
-const normalizeRadioText = value => (value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("pt-BR").trim();
+const normalizeRadioText = value => (value || "").normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR").trim();
 function filteredRadios() {
   const state = radioState.value;
   const q = radioSearch.value.trim().toLocaleLowerCase("pt-BR");
