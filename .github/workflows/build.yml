@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - keumusic-audio-engine
+      - feature/keutv90-in-app-20261128
 
 jobs:
   build:
@@ -37,3 +38,4 @@ jobs:
         with:
           name: KeuMusic-APK
           path: KeuMusicApp/app/build/outputs/apk/gmsMobileArm64/release/*.apk
+          if-no-files-found: error
