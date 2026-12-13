@@ -12,7 +12,7 @@ let currentPage = "inicio";
 const pages = {
   inicio: { title: "Início", subtitle: "Sua música, do seu jeito." },
   explorar: { title: "Explorar", subtitle: "Descubra música, rádio e vídeos." },
-  musicas: { title: "Músicas", subtitle: "Pesquise e reproduza gravações disponíveis." },
+  music: { title: "Músicas", subtitle: "Pesquise e reproduza gravações disponíveis." },
   radio: { title: "Rádio KeuMusic Top", subtitle: "Estações e música ao vivo." },
   keutube: { title: "Keu Tube", subtitle: "Vídeos do YouTube · Pesquise e assista." },
   tv: { title: "KeuTV90", subtitle: "Sua televisão pela web." },
@@ -38,7 +38,7 @@ app.innerHTML = `
         <div class="section-title"><div><span class="overline">SEU KEUMUSIC</span><h2>Acesse seus espaços</h2></div></div>
         <div class="feature-grid">
           <button class="feature-card feature-radio" data-page="radio"><span class="feature-icon">◉</span><span class="feature-tag">AO VIVO</span><strong>Rádio KeuMusic Top</strong><small>Estações por estado e região</small><span class="card-arrow">↗</span></button>
-          <button class="feature-card feature-music" data-page="musicas"><span class="feature-icon">♫</span><strong>Músicas</strong><small>Buscar gravações e ouvir no site</small><span class="card-arrow">↗</span></button>
+          <button class="feature-card feature-music" data-page="music"><span class="feature-icon">♫</span><strong>Músicas</strong><small>Buscar gravações e ouvir no site</small><span class="card-arrow">↗</span></button>
           <button class="feature-card feature-video" data-page="keutube"><span class="feature-icon">▶</span><strong>Keu Tube</strong><small>Vídeos do YouTube · Pesquise e assista</small><span class="card-arrow">↗</span></button>
           <button class="feature-card feature-tv" data-page="tv"><span class="feature-icon">▣</span><strong>KeuTV90</strong><small>Entre na programação</small><span class="card-arrow">↗</span></button>
           <button class="feature-card feature-ai" data-page="keuia"><span class="feature-icon">✧</span><strong>Keu IA</strong><small>Converse com seu assistente</small><span class="card-arrow">↗</span></button>
@@ -51,7 +51,7 @@ app.innerHTML = `
         <div class="search-panel"><label for="global-search">O que você quer encontrar?</label><div class="search-field"><span>⌕</span><input id="global-search" placeholder="Buscar músicas, artistas e vídeos..."><button id="search-submit">Buscar</button></div><p id="search-feedback">A busca web de músicas será conectada ao catálogo do KeuMusic.</p></div>
         <div class="feature-grid compact">
           <button class="feature-card feature-radio" data-page="radio"><span class="feature-icon">◉</span><strong>Rádio KeuMusic Top</strong><small>Rádios por estado</small></button>
-          <button class="feature-card feature-music" data-page="musicas"><span class="feature-icon">♫</span><strong>Músicas</strong><small>Ouvir gravações</small></button>
+          <button class="feature-card feature-music" data-page="music"><span class="feature-icon">♫</span><strong>Músicas</strong><small>Ouvir gravações</small></button>
           <button class="feature-card feature-video" data-page="keutube"><span class="feature-icon">▶</span><strong>Keu Tube</strong><small>Pesquisar vídeos</small></button>
         </div>
       </section>
@@ -105,7 +105,7 @@ app.innerHTML = `
       <button class="nav-item active" data-page="inicio"><span>⌂</span><small>Início</small></button>
       <button class="nav-item" data-page="explorar"><span>⌕</span><small>Explorar</small></button>
       <button class="nav-item" data-page="radio"><span>◉</span><small>Rádio</small></button>
-      <button class="nav-item" data-page="musicas"><span>♫</span><small>Músicas</small></button>
+      <button class="nav-item" data-page="music"><span>♫</span><small>Músicas</small></button>
       <button class="nav-item" data-page="keutube"><span>▶</span><small>Keu Tube</small></button>
       <button class="nav-item" data-page="tv"><span>▣</span><small>TV90</small></button>
       <button class="nav-item" data-page="keuia"><span>✧</span><small>Keu IA</small></button>
@@ -228,9 +228,9 @@ document.querySelector("#youtube-close").addEventListener("click", () => {
 document.querySelector("#search-submit").addEventListener("click", () => {
   const query = document.querySelector("#global-search").value.trim();
   if (!query) return;
-  document.querySelector("#search-feedback").textContent = "Busca de catálogo ainda não conectada. Você pode pesquisar vídeos no Keu Tube.";
-  document.querySelector("#youtube-search").value = query;
-  showPage("keutube");
+  document.querySelector("#music-search").value = query;
+  showPage("music");
+  searchMusic();
 });
 
 
