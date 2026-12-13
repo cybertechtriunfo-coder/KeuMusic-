@@ -4,53 +4,116 @@ const app = document.querySelector("#app");
 const recognitionSupported = "SpeechRecognition" in window || "webkitSpeechRecognition" in window;
 let recognition;
 let busy = false;
+let currentPage = "inicio";
+
+const pages = {
+  inicio: { title: "Início", subtitle: "Sua música, do seu jeito." },
+  explorar: { title: "Explorar", subtitle: "Descubra música, rádio e vídeos." },
+  radio: { title: "Rádio KeuMusic Top", subtitle: "Estações e música ao vivo." },
+  keutube: { title: "Keu Tube", subtitle: "Vídeos do YouTube · Pesquise e assista." },
+  tv: { title: "KeuTV90", subtitle: "Sua televisão pela web." },
+  keuia: { title: "Keu IA", subtitle: "Seu assistente musical." }
+};
 
 app.innerHTML = `
-  <div class="shell">
-    <header class="topbar">
-      <div class="brand"><span class="brand-mark">K</span><div><strong>KeuMusic</strong><small>Seu som. Sua experiência.</small></div></div>
-      <span class="web-tag">VERSÃO WEB · TESTES</span>
+  <div class="app-shell">
+    <header class="app-header">
+      <button class="brand" data-page="inicio" aria-label="KeuMusic início">
+        <span class="brand-symbol">K</span>
+        <span><strong>KeuMusic</strong><small>EDIÇÃO 2027 · WEB</small></span>
+      </button>
+      <div class="header-actions"><span class="online-label"><i></i> VERSÃO WEB</span><button class="icon-button" data-page="explorar" aria-label="Pesquisar">⌕</button></div>
     </header>
-    <main>
-      <section class="hero">
-        <div class="eyebrow"><span class="pulse"></span> EXPERIÊNCIA KEUMUSIC</div>
-        <h1>Olá, senhor.</h1>
-        <p>Estamos preparando a experiência KeuMusic para navegador, preservando a identidade do aplicativo.</p>
+    <main class="workspace">
+      <section class="page-heading"><div><span class="overline">KEUMUSIC</span><h1 id="page-title">Início</h1><p id="page-subtitle">Sua música, do seu jeito.</p></div></section>
+      <section id="page-inicio" class="page active">
+        <article class="welcome-panel">
+          <div class="welcome-copy"><span class="eyebrow">BEM-VINDO DE VOLTA</span><h2>O seu universo musical.</h2><p>Ouça, descubra e acompanhe seus conteúdos em um só lugar.</p><button class="primary-button" data-page="explorar">Explorar agora <span>→</span></button></div>
+          <div class="sound-orbit" aria-hidden="true"><div class="orbit-ring"></div><div class="orbit-disc">♫</div><span class="orbit-dot"></span></div>
+        </article>
+        <div class="section-title"><div><span class="overline">SEU KEUMUSIC</span><h2>Acesse seus espaços</h2></div></div>
+        <div class="feature-grid">
+          <button class="feature-card feature-radio" data-page="radio"><span class="feature-icon">◉</span><span class="feature-tag">AO VIVO</span><strong>Rádio KeuMusic Top</strong><small>Estações por estado e região</small><span class="card-arrow">↗</span></button>
+          <button class="feature-card feature-video" data-page="keutube"><span class="feature-icon">▶</span><strong>Keu Tube</strong><small>Vídeos do YouTube · Pesquise e assista</small><span class="card-arrow">↗</span></button>
+          <button class="feature-card feature-tv" data-page="tv"><span class="feature-icon">▣</span><strong>KeuTV90</strong><small>Entre na programação</small><span class="card-arrow">↗</span></button>
+          <button class="feature-card feature-ai" data-page="keuia"><span class="feature-icon">✧</span><strong>Keu IA</strong><small>Converse com seu assistente</small><span class="card-arrow">↗</span></button>
+        </div>
+        <div class="section-title"><div><span class="overline">CONTINUE DESCOBRINDO</span><h2>Feito para você</h2></div></div>
+        <div class="notice-panel"><span>♫</span><div><strong>Seu player está sendo conectado</strong><p>A interface do aplicativo está sendo adaptada. O catálogo e a reprodução serão ligados sem inventar faixas ou estações.</p></div></div>
       </section>
-      <section class="assistant-card" aria-labelledby="assistant-title">
-        <div class="assistant-head">
-          <div class="avatar" aria-hidden="true"><span>KEU</span><i></i></div>
-          <div class="assistant-title"><h2 id="assistant-title">Keu IA</h2><p id="connection-state">Aguardando conexão segura</p></div>
-          <span class="status-dot" aria-label="Desconectado"></span>
+      <section id="page-explorar" class="page">
+        <div class="search-panel"><label for="global-search">O que você quer encontrar?</label><div class="search-field"><span>⌕</span><input id="global-search" placeholder="Buscar músicas, artistas e vídeos..."><button id="search-submit">Buscar</button></div><p id="search-feedback">A busca web de músicas será conectada ao catálogo do KeuMusic.</p></div>
+        <div class="feature-grid compact">
+          <button class="feature-card feature-radio" data-page="radio"><span class="feature-icon">◉</span><strong>Rádio KeuMusic Top</strong><small>Rádios por estado</small></button>
+          <button class="feature-card feature-video" data-page="keutube"><span class="feature-icon">▶</span><strong>Keu Tube</strong><small>Pesquisar vídeos</small></button>
         </div>
-        <div class="conversation" id="conversation" aria-live="polite">
-          <div class="message keu-message">Olá, senhor. Sou o Keu. A interface web está pronta para iniciar os testes de voz e integração.</div>
-        </div>
-        <form id="chat-form" class="composer">
-          <input id="message" autocomplete="off" placeholder="Converse com o Keu..." aria-label="Mensagem para Keu IA" />
-          <button class="mic" id="mic" type="button" aria-label="Falar com Keu IA" title="Falar">🎙</button>
-          <button class="send" type="submit" aria-label="Enviar mensagem">➤</button>
-        </form>
-        <p class="privacy-note">O microfone só é ativado quando você toca no botão. A conexão inteligente será habilitada pelo servidor seguro.</p>
       </section>
-      <section class="modules">
-        <div class="section-heading"><span>KEUMUSIC</span><small>MÓDULOS DA VERSÃO WEB</small></div>
-        <div class="module-grid">
-          <article class="module"><span class="module-icon">♫</span><div><strong>Player</strong><small>Em adaptação</small></div></article>
-          <article class="module"><span class="module-icon">◉</span><div><strong>Rádio KeuMusic Top</strong><small>Em adaptação</small></div></article>
-          <article class="module"><span class="module-icon">▶</span><div><strong>Keu Tube</strong><small>Em adaptação</small></div></article>
-          <article class="module"><span class="module-icon">▣</span><div><strong>KeuTV90</strong><small>Em adaptação</small></div></article>
-        </div>
+      <section id="page-radio" class="page">
+        <div class="radio-hero"><div class="radio-cover"><span>♫</span><small>KEUMUSIC TOP</small></div><div><span class="eyebrow">RÁDIO OFICIAL</span><h2>Rádio KeuMusic Top</h2><p>Escolha sua região para encontrar as estações.</p></div></div>
+        <div class="form-row"><label for="radio-state">Estado</label><select id="radio-state"><option value="">Selecione um estado</option><option value="GO">Goiás</option><option value="SP">São Paulo</option><option value="RJ">Rio de Janeiro</option><option value="MG">Minas Gerais</option><option value="DF">Distrito Federal</option></select></div>
+        <div class="notice-panel"><span>◉</span><div><strong>Catálogo de estações pendente</strong><p>A tela e a seleção de estado já estão preparadas. Para tocar ao vivo, precisamos importar as URLs oficiais das estações e conectar o mesmo componente de player do app.</p></div></div>
+      </section>
+      <section id="page-keutube" class="page">
+        <div class="search-panel"><label for="youtube-search">Pesquisar no Keu Tube</label><div class="search-field"><span>▶</span><input id="youtube-search" placeholder="Digite o nome do vídeo..."><button id="youtube-submit">Pesquisar</button></div><p>Os resultados abrem no YouTube. A incorporação direta será adicionada quando a busca segura estiver conectada.</p></div>
+        <div class="notice-panel"><span>▶</span><div><strong>Keu Tube</strong><p>Pesquisa pronta para receber a integração. Nenhum vídeo falso ou player vazio será apresentado como funcional.</p></div></div>
+      </section>
+      <section id="page-tv" class="page">
+        <div class="tv-toolbar"><div><span class="eyebrow">TRANSMISSÃO WEB</span><h2>KeuTV90</h2></div><a class="primary-button link-button" href="https://keutv90.pages.dev/" target="_blank" rel="noopener">Abrir em nova guia ↗</a></div>
+        <div class="tv-frame"><iframe src="https://keutv90.pages.dev/" title="KeuTV90" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>
+        <p class="helper-text">Se o site de TV bloquear a incorporação, use “Abrir em nova guia”.</p>
+      </section>
+      <section id="page-keuia" class="page">
+        <section class="assistant-card">
+          <div class="assistant-head"><div class="avatar"><span>KEU</span><i></i></div><div class="assistant-title"><h2>Keu IA</h2><p id="connection-state">Aguardando conexão segura</p></div><span class="status-dot"></span></div>
+          <div class="conversation" id="conversation" aria-live="polite"><div class="message keu-message">Olá, senhor. Sou o Keu. Posso ajudar com sua experiência musical assim que o servidor seguro estiver conectado.</div></div>
+          <form id="chat-form" class="composer"><input id="message" autocomplete="off" placeholder="Converse com o Keu..." aria-label="Mensagem para Keu IA"><button class="mic" id="mic" type="button" aria-label="Falar com Keu IA">🎙</button><button class="send" type="submit" aria-label="Enviar mensagem">➤</button></form>
+          <p class="privacy-note">O microfone só é ativado quando você toca no botão. A IA ainda depende do servidor seguro.</p>
+        </section>
       </section>
     </main>
-    <footer>KeuMusic (2026) · Versão web independente do APK</footer>
+    <nav class="bottom-nav" aria-label="Navegação principal">
+      <button class="nav-item active" data-page="inicio"><span>⌂</span><small>Início</small></button>
+      <button class="nav-item" data-page="explorar"><span>⌕</span><small>Explorar</small></button>
+      <button class="nav-item" data-page="radio"><span>◉</span><small>Rádio</small></button>
+      <button class="nav-item" data-page="keutube"><span>▶</span><small>Keu Tube</small></button>
+      <button class="nav-item" data-page="tv"><span>▣</span><small>TV90</small></button>
+      <button class="nav-item" data-page="keuia"><span>✧</span><small>Keu IA</small></button>
+    </nav>
+    <footer>KeuMusic (2026) | Modified work by MuwMix · ArchiveTune (2026) | Original work by © Rukamori</footer>
   </div>
 `;
+
+function showPage(page) {
+  if (!pages[page]) return;
+  currentPage = page;
+  document.querySelectorAll(".page").forEach(el => el.classList.toggle("active", el.id === `page-${page}`));
+  document.querySelectorAll("[data-page]").forEach(el => {
+    if (el.classList.contains("nav-item")) el.classList.toggle("active", el.dataset.page === page);
+  });
+  document.querySelector("#page-title").textContent = pages[page].title;
+  document.querySelector("#page-subtitle").textContent = pages[page].subtitle;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+document.querySelectorAll("[data-page]").forEach(el => el.addEventListener("click", () => showPage(el.dataset.page)));
+
+function openYoutubeSearch() {
+  const query = document.querySelector("#youtube-search").value.trim();
+  if (!query) return;
+  window.open("https://www.youtube.com/results?search_query=" + encodeURIComponent(query), "_blank", "noopener");
+}
+document.querySelector("#youtube-submit").addEventListener("click", openYoutubeSearch);
+document.querySelector("#youtube-search").addEventListener("keydown", e => { if (e.key === "Enter") openYoutubeSearch(); });
+document.querySelector("#search-submit").addEventListener("click", () => {
+  const query = document.querySelector("#global-search").value.trim();
+  if (!query) return;
+  document.querySelector("#search-feedback").textContent = "Busca de catálogo ainda não conectada. Você pode pesquisar vídeos no Keu Tube.";
+  document.querySelector("#youtube-search").value = query;
+  showPage("keutube");
+});
 
 const conversation = document.querySelector("#conversation");
 const input = document.querySelector("#message");
 const state = document.querySelector("#connection-state");
-
 function addMessage(text, kind) {
   const item = document.createElement("div");
   item.className = `message ${kind}`;
@@ -58,7 +121,6 @@ function addMessage(text, kind) {
   conversation.append(item);
   conversation.scrollTop = conversation.scrollHeight;
 }
-
 async function sendMessage(text) {
   const question = text.trim();
   if (!question || busy) return;
@@ -66,47 +128,22 @@ async function sendMessage(text) {
   input.value = "";
   busy = true;
   try {
-    const response = await fetch("/api/keu/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: question, locale: "pt-BR" })
-    });
+    const response = await fetch("/api/keu/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: question, locale: "pt-BR" }) });
     if (!response.ok) throw new Error(response.status === 404 ? "O servidor seguro da Keu IA ainda não foi conectado." : "Não foi possível falar com o servidor da Keu IA.");
     const data = await response.json();
     if (typeof data.reply !== "string" || !data.reply.trim()) throw new Error("O servidor retornou uma resposta inválida.");
     addMessage(data.reply, "keu-message");
-    if ("speechSynthesis" in window) {
-      const utterance = new SpeechSynthesisUtterance(data.reply);
-      utterance.lang = "pt-BR";
-      window.speechSynthesis.speak(utterance);
-    }
-  } catch (error) {
-    addMessage(error.message || "Conexão indisponível. Tente novamente mais tarde.", "system-message");
-  } finally {
-    busy = false;
-  }
+    if ("speechSynthesis" in window) { const utterance = new SpeechSynthesisUtterance(data.reply); utterance.lang = "pt-BR"; window.speechSynthesis.speak(utterance); }
+  } catch (error) { addMessage(error.message || "Conexão indisponível. Tente novamente mais tarde.", "system-message"); }
+  finally { busy = false; }
 }
-
-document.querySelector("#chat-form").addEventListener("submit", event => {
-  event.preventDefault();
-  sendMessage(input.value);
-});
-
+document.querySelector("#chat-form").addEventListener("submit", event => { event.preventDefault(); sendMessage(input.value); });
 document.querySelector("#mic").addEventListener("click", () => {
-  if (!recognitionSupported) {
-    addMessage("Este navegador não oferece reconhecimento de voz. Você ainda pode digitar sua mensagem.", "system-message");
-    return;
-  }
+  if (!recognitionSupported) { addMessage("Este navegador não oferece reconhecimento de voz. Você ainda pode digitar sua mensagem.", "system-message"); return; }
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  recognition = new SpeechRecognition();
-  recognition.lang = "pt-BR";
-  recognition.interimResults = false;
-  recognition.maxAlternatives = 1;
+  recognition = new SpeechRecognition(); recognition.lang = "pt-BR"; recognition.interimResults = false; recognition.maxAlternatives = 1;
   recognition.onstart = () => { state.textContent = "Ouvindo…"; };
-  recognition.onresult = event => {
-    input.value = event.results[0][0].transcript;
-    sendMessage(input.value);
-  };
+  recognition.onresult = event => { input.value = event.results[0][0].transcript; sendMessage(input.value); };
   recognition.onerror = () => { state.textContent = "Microfone pronto para nova tentativa"; };
   recognition.onend = () => { state.textContent = "Aguardando conexão segura"; };
   try { recognition.start(); } catch { state.textContent = "Não foi possível iniciar o microfone"; }
