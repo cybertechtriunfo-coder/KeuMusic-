@@ -66,3 +66,8 @@ body.player-open{overflow:hidden}
 .music-player audio{display:none}
 @media(max-width:600px){.music-player{bottom:76px}.music-result{padding:10px}}
 .music-source-link{width:max-content;color:#00d9ff;font-size:10px;text-decoration:underline;text-underline-offset:2px;margin-top:2px}
+
+/* Music and radio share the same persistent player, matching the Android PlayerOverlayHost behavior. */
+.shared-player{position:fixed!important;left:50%;bottom:82px;transform:translateX(-50%);width:min(940px,calc(100% - 30px));margin:0!important;z-index:9;}
+.music-player{display:none!important;}
+@media(max-width:650px){.shared-player{bottom:76px;width:calc(100% - 18px);}}
