@@ -1,6 +1,9 @@
 import "./style.css";
 
 const app = document.querySelector("#app");
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("/KeuMusic-/sw.js").catch(() => {});
+window.addEventListener("offline", () => { const note=document.querySelector("#radio-error"); if(note) note.textContent="Você está sem conexão. O app mantém a interface disponível, mas as transmissões ao vivo precisam de internet."; });
+window.addEventListener("online", () => { const note=document.querySelector("#radio-error"); if(note) note.textContent="Conexão restabelecida. Você pode tentar carregar as emissoras novamente."; });
 const recognitionSupported = "SpeechRecognition" in window || "webkitSpeechRecognition" in window;
 let recognition;
 let busy = false;
@@ -54,7 +57,7 @@ app.innerHTML = `
         <div class="radio-controls">
           <div class="radio-filter"><label for="radio-search">Pesquisar emissora</label><input id="radio-search" placeholder="Nome da rádio, cidade ou estilo..."></div>
           <div class="radio-filter-row"><label class="radio-check"><input id="radio-popular" type="checkbox" checked> Mais ouvidas primeiro</label><span id="radio-count">Carregando emissoras...</span></div>
-          <div id="radio-error" class="radio-feedback" role="status"></div>
+          <div id="radio-error" class="radio-feedback" role="status"></div><button id="radio-retry" class="radio-retry" type="button">Tentar carregar novamente</button>
           <div id="radio-stations" class="station-list"><div class="station-loading">Buscando rádios brasileiras...</div></div>
           <div class="web-player" id="web-radio-player">
             <div class="web-player-art">♫</div>
@@ -140,6 +143,8 @@ const radioSearch = document.querySelector("#radio-search");
 const radioPopular = document.querySelector("#radio-popular");
 const radioCount = document.querySelector("#radio-count");
 const radioError = document.querySelector("#radio-error");
+const radioRetry = document.querySelector("#radio-retry");
+radioRetry.addEventListener("click", loadRadios);
 const radioPlay = document.querySelector("#radio-play");
 const radioExpand = document.querySelector("#radio-expand");
 const radioFullscreen = document.querySelector("#radio-fullscreen");
@@ -227,6 +232,9 @@ async function playRadio(station) {
 radioAudio.addEventListener("play",()=>{radioPlay.textContent="Ⅱ";fullRadioPlay.textContent="Ⅱ";radioPlay.setAttribute("aria-label","Pausar rádio");fullRadioPlay.setAttribute("aria-label","Pausar rádio");});
 radioAudio.addEventListener("pause",()=>{radioPlay.textContent="▶";fullRadioPlay.textContent="▶";radioPlay.setAttribute("aria-label","Reproduzir rádio");fullRadioPlay.setAttribute("aria-label","Reproduzir rádio");renderRadios();});
 radioAudio.addEventListener("error",()=>{radioError.textContent="Esta emissora não está transmitindo no momento. Escolha outra.";});
+radioAudio.addEventListener("waiting",()=>{radioError.textContent="Conectando à transmissão…";});
+radioAudio.addEventListener("playing",()=>{radioError.textContent="";});
+radioAudio.addEventListener("ended",()=>{radioError.textContent="A transmissão foi encerrada pela emissora.";});
 radioPlay.addEventListener("click",async()=>{if(radioAudio.paused){try{await radioAudio.play();}catch{radioError.textContent="Não foi possível retomar a transmissão.";}}else radioAudio.pause();});
 radioState.addEventListener("change",renderRadios);
 radioSearch.addEventListener("input",renderRadios);
