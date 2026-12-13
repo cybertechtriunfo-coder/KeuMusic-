@@ -295,7 +295,7 @@ val fetchSherpaOnnx by tasks.registering {
         // breaks Gradle configuration-cache restoration (Build_gradle outer reference).
         val version = "1.13.8"
         val expectedSha256 = "633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96"
-        val target = File(project.projectDir, "libs/sherpa-onnx-$version.aar")
+        val target = outputs.files.singleFile
         val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$version/sherpa-onnx-$version.aar"
         logger.lifecycle("Downloading $url")
         val part = File(target.path + ".part")
