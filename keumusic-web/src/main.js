@@ -35,6 +35,10 @@ app.innerHTML = `
           <div class="welcome-copy"><span class="eyebrow">BEM-VINDO DE VOLTA</span><h2>O seu universo musical.</h2><p>Ouça, descubra e acompanhe seus conteúdos em um só lugar.</p><button class="primary-button" data-page="explorar">Explorar agora <span>→</span></button></div>
           <div class="sound-orbit" aria-hidden="true"><div class="orbit-ring"></div><div class="orbit-disc">♫</div><span class="orbit-dot"></span></div>
         </article>
+        <a class="home-instagram-follow" href="https://www.instagram.com/qkeumusic/" target="_blank" rel="noopener noreferrer" aria-label="Acompanhe @qkeumusic no Instagram">
+          <span class="home-instagram-caption">Acompanhe as novidades e fique por dentro de tudo!</span>
+          <span class="home-instagram-handle"><span aria-hidden="true">◎</span> @qkeumusic</span>
+        </a>
         <div class="section-title"><div><span class="overline">SEU KEUMUSIC</span><h2>Acesse seus espaços</h2></div></div>
         <div class="feature-grid">
           <button class="feature-card feature-radio" data-page="radio"><span class="feature-icon">◉</span><span class="feature-tag">AO VIVO</span><strong>Rádio KeuMusic Top</strong><small>Estações por estado e região</small><span class="card-arrow">↗</span></button>
