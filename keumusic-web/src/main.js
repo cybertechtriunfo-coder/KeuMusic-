@@ -72,10 +72,10 @@ app.innerHTML = `
           <section id="radio-fullscreen" class="radio-fullscreen" aria-hidden="true">
             <button id="radio-collapse" class="player-collapse" aria-label="Fechar player">⌄</button>
             <div class="full-player-art">♫<span>KEUMUSIC TOP</span></div>
-            <span class="eyebrow">RÁDIO AO VIVO</span>
+            <span id="full-player-type" class="eyebrow">PLAYER KEUMUSIC</span>
             <h2 id="full-radio-title">Nenhuma rádio selecionada</h2>
             <p id="full-radio-subtitle">Escolha uma emissora para começar</p>
-            <div class="live-indicator"><i></i> TRANSMISSÃO AO VIVO</div>
+            <div id="full-player-status" class="live-indicator"><i></i> TOCANDO AGORA</div>
             <div class="full-player-controls"><button id="full-radio-play" class="player-toggle" aria-label="Reproduzir rádio" disabled>▶</button></div>
           </section>
         </div>
@@ -183,6 +183,8 @@ function playMusic(item){
   document.querySelector("#radio-now-subtitle").textContent=subtitle;
   document.querySelector("#full-radio-title").textContent=title;
   document.querySelector("#full-radio-subtitle").textContent=subtitle;
+  document.querySelector("#full-player-type").textContent="MÚSICA";
+  document.querySelector("#full-player-status").innerHTML="<i></i> REPRODUZINDO";
   document.querySelector("#radio-expand").disabled=false;
   document.querySelector("#full-radio-play").disabled=false;
   document.querySelector("#radio-play").disabled=false;
@@ -334,6 +336,8 @@ async function playRadio(station) {
   document.querySelector("#radio-now-subtitle").textContent=[station.state||"Brasil",(station.tags||"").split(",")[0]].filter(Boolean).join(" · ")+" · Ao vivo";
   document.querySelector("#full-radio-title").textContent=station.name;
   document.querySelector("#full-radio-subtitle").textContent=[station.state||"Brasil",(station.tags||"").split(",")[0]].filter(Boolean).join(" · ");
+  document.querySelector("#full-player-type").textContent="RÁDIO AO VIVO";
+  document.querySelector("#full-player-status").innerHTML="<i></i> TRANSMISSÃO AO VIVO";
   radioExpand.disabled=false; fullRadioPlay.disabled=false;
   radioAudio.src=stream;
   radioAudio.load();
