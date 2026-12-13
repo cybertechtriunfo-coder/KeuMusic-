@@ -159,7 +159,7 @@ async function searchMusic(){
   feedback.textContent="Buscando gravações no acervo aberto…";
   document.querySelector("#music-results").replaceChildren();
   try{
-    const params=new URLSearchParams({action:"query",generator:"search",gsrsearch:"filetype:audio "+q,gsrnamespace:"6",gsrlimit:"30",prop:"imageinfo",iiprop:"url|extmetadata",format:"json",origin:"*"});
+    const params=new URLSearchParams({action:"query",generator:"search",gsrsearch:"filetype:audio "+q,gsrnamespace:"6",gsrlimit:"30",prop:"imageinfo",iiprop:"url|mime|extmetadata",iiextmetadatafilter:"Artist|Credit|LicenseShortName|UsageTerms",format:"json",origin:"*"});
     const response=await fetch("https://commons.wikimedia.org/w/api.php?"+params.toString());
     if(!response.ok)throw new Error("O acervo respondeu com erro ("+response.status+").");
     const data=await response.json();
