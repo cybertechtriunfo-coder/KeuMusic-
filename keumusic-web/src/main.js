@@ -186,7 +186,8 @@ document.querySelector("#music-play").addEventListener("click",async()=>{if(musi
 musicAudio.addEventListener("play",()=>document.querySelector("#music-play").textContent="Ⅱ");
 musicAudio.addEventListener("pause",()=>document.querySelector("#music-play").textContent="▶");
 musicAudio.addEventListener("error",()=>{document.querySelector("#music-feedback").textContent="Esta gravação não está disponível para reprodução direta. Escolha outra faixa.";});
-\nfunction openYoutubeSearch() {
+
+function openYoutubeSearch() {
   const query = document.querySelector("#youtube-search").value.trim();
   if (!query) return;
   window.open("https://www.youtube.com/results?search_query=" + encodeURIComponent(query), "_blank", "noopener");
