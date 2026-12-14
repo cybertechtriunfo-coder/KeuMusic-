@@ -5,6 +5,7 @@ on:
     branches:
       - keumusic-audio-engine
       - fix/keumusic-qkeumusic-centered-20261213
+      - fix/keutv90-webview-recovery-20261214
   pull_request:
     branches:
       - main
