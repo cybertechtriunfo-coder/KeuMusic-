@@ -77,5 +77,15 @@ internal fun InstagramFollowSection(
                 )
             }
         }
+
+        Text(
+            text = "Desenvolvedor Cleudeson Soares",
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 2.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+            textAlign = TextAlign.Center,
+        )
     }
 }
