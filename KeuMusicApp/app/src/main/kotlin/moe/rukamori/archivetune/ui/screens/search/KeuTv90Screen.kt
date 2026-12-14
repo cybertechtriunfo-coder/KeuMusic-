@@ -8,6 +8,8 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
 import android.graphics.Bitmap
 import android.view.View
 import android.view.ViewGroup
@@ -64,6 +66,7 @@ fun KeuTv90Screen(navController: NavController) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var canGoBack by remember { mutableStateOf(false) }
     var pageTitle by remember { mutableStateOf("KeuTV90 • Clássicos dos anos 90") }
+    var loadError by remember { mutableStateOf<String?>(null) }
     var fullScreenView by remember { mutableStateOf<View?>(null) }
     var fullScreenCallback by remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
 
@@ -103,6 +106,7 @@ fun KeuTv90Screen(navController: NavController) {
             }
         }
 
+        Box(modifier = Modifier.weight(1f)) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = {
@@ -142,12 +146,33 @@ fun KeuTv90Screen(navController: NavController) {
                         }
 
                         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                            loadError = null
                             canGoBack = view.canGoBack()
                         }
 
                         override fun onPageFinished(view: WebView, url: String?) {
                             canGoBack = view.canGoBack()
                             pageTitle = view.title?.takeIf { it.isNotBlank() } ?: "Canais clássicos"
+                        }
+
+                        override fun onReceivedError(
+                            view: WebView,
+                            request: WebResourceRequest,
+                            error: android.webkit.WebResourceError,
+                        ) {
+                            if (request.isForMainFrame) {
+                                loadError = "Não foi possível carregar o KeuTV90. Verifique sua conexão e tente novamente."
+                            }
+                        }
+
+                        override fun onReceivedHttpError(
+                            view: WebView,
+                            request: WebResourceRequest,
+                            errorResponse: android.webkit.WebResourceResponse,
+                        ) {
+                            if (request.isForMainFrame && errorResponse.statusCode >= 400) {
+                                loadError = "O site respondeu com erro HTTP " + errorResponse.statusCode + ". Tente novamente ou abra no navegador."
+                            }
                         }
                     }
                     // Load exactly once; never restart navigation during Compose recomposition.
@@ -159,6 +184,35 @@ fun KeuTv90Screen(navController: NavController) {
                 webView = view
             },
         )
+
+        if (loadError != null) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("KeuTV90 não abriu", style = MaterialTheme.typography.titleMedium)
+                Text(loadError.orEmpty(), style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = {
+                    loadError = null
+                    webView?.reload() ?: webView?.loadUrl(KEUTV90_URL)
+                }) {
+                    Text("Tentar novamente")
+                }
+                OutlinedButton(onClick = {
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(KEUTV90_URL)))
+                    }
+                }) {
+                    Text("Abrir no navegador")
+                }
+            }
+        }
+        }
     }
 
     if (fullScreenView != null) {
